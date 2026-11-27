@@ -1,12 +1,61 @@
+import { Client, cacheExchange, fetchExchange } from '@urql/core'
 import Debug from 'debug'
+import { initGraphQLTada } from 'gql.tada'
 
-import type { AnimeThemesResponse } from './types'
+import type { introspection } from './graphql-env'
 
-import { safefetch } from '#lib/utils'
+const gql = initGraphQLTada<{ introspection: introspection }>()
+
+const client = new Client({
+  url: 'https://graphql.animethemes.moe',
+  // the API only accepts POST requests
+  preferGetMethod: false,
+  exchanges: [cacheExchange, fetchExchange]
+})
 
 const debug = Debug('ui:animethemes')
 
-export function themes (id: number, _fetch = fetch) {
+const Themes = gql(`
+  query Themes($id: [Int!]) {
+    findAnimeByExternalSite(site: ANILIST, id: $id) {
+      id,
+      animethemes(first: 500) {
+        id,
+        type,
+        song {
+          id,
+          title {
+            romaji
+          },
+          performances(first: 100) {
+            id,
+            artist {
+              id,
+              name {
+                main
+              }
+            }
+          }
+        },
+        animethemeentries(first: 100) {
+          id,
+          episodes,
+          version,
+          videos(first: 100) {
+            nodes {
+              id,
+              link
+            }
+          }
+        }
+      }
+    }
+  }
+`)
+
+export async function themes (id: number) {
   debug('fetching themes for id', id)
-  return safefetch<AnimeThemesResponse>(_fetch, `https://api.animethemes.moe/anime/?fields[audio]=id,basename,link,size&fields[video]=id,basename,link,tags&filter[external_id]=${id}&filter[has]=resources&filter[site]=AniList&include=animethemes.animethemeentries.videos,animethemes.song,animethemes.song.artists`)
+  const res = await client.query(Themes, { id: [id] })
+  if (res.error) debug('failed to fetch themes for id', id, res.error)
+  return res.data?.findAnimeByExternalSite ?? []
 }

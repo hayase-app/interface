@@ -49,28 +49,28 @@
         </div>
       </div>
     {/each}
-  {:then themes}
-    {#if themes?.anime?.[0]?.animethemes?.length}
-      {#each themes.anime[0].animethemes as theme (theme.id)}
+  {:then anime}
+    {#if anime[0]?.animethemes.length}
+      {#each anime[0].animethemes as theme (theme.id)}
         <div class='bg-muted rounded-md px-7 py-4 gap-4 flex flex-col text-xs'>
           <div class='flex h-8 items-center'>
             <div class='w-12'>
               {theme.type}
             </div>
             <div class='text-base font-bold'>
-              {theme.song?.title} <span class='text-xs text-muted-foreground font-medium'>by</span> {theme.song?.artists?.map(({ name }) => name).join(', ')}
+              {theme.song?.title.romaji} <span class='text-xs text-muted-foreground font-medium'>by</span> {theme.song?.performances.map(({ artist }) => artist.name.main).join(', ')}
             </div>
           </div>
-          {#each theme.animethemeentries ?? [] as entry (entry.id)}
-            {@const url = entry.videos?.[entry.videos.length - 1]?.link}
+          {#each theme.animethemeentries as entry (entry.id)}
+            {@const url = entry.videos.nodes[entry.videos.nodes.length - 1]?.link}
             <div class='flex h-8 items-center text-muted-foreground'>
               <div class='w-12'>
-                v{entry.version ?? 1}
+                v{entry.version}
               </div>
               <div>
                 Episodes {entry.episodes}
               </div>
-              {#if entry.videos?.length}
+              {#if entry.videos.nodes.length}
                 <Button size='icon-sm' class='ml-auto font-bold rounded-full bg-custom select:!bg-custom-600 text-contrast' on:click={() => playVideo(url)}><Play fill='currentColor' size={iconSizes['icon-sm']} /></Button>
               {/if}
             </div>

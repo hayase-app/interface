@@ -43,9 +43,25 @@
     "plugins": [
       {
         "name": "gql.tada/ts-plugin",
-        "schema": "https://graphql.anilist.co",
-        "tadaOutputLocation": "./src/lib/modules/anilist/graphql-env.d.ts",
-        "tadaTurboLocation": "./src/lib/modules/anilist/graphql-turbo.d.ts",
+        "schemas": [
+          {
+            "name": "anilist",
+            "schema": "https://graphql.anilist.co",
+            "tadaOutputLocation": "./src/lib/modules/anilist/graphql-env.d.ts",
+            "tadaTurboLocation": "./src/lib/modules/anilist/graphql-turbo.d.ts"
+          },
+          {
+            "name": "animethemes",
+            "schema": {
+              "url": "https://graphql.animethemes.moe",
+              "headers": {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+              }
+            },
+            "tadaOutputLocation": "./src/lib/modules/animethemes/graphql-env.d.ts",
+            "tadaTurboLocation": "./src/lib/modules/animethemes/graphql-turbo.d.ts"
+          }
+        ],
         "shouldCheckForColocatedFragments": false,
         "trackFieldUsage": false
       }
