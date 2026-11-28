@@ -103,6 +103,8 @@ export default class Thumbnailer {
   }
 
   async getThumbnail (index: number): Promise<string | undefined> {
+    if (!Number.isFinite(index)) return undefined
+
     const thumbnail = this.thumbnails[index]
     if (thumbnail) return thumbnail
 
