@@ -80,14 +80,14 @@ export default class Chapters {
     const res = await promise
     if (!res[0]) return { op: this.mediaInfo.episode === 1, ed: this.mediaInfo.episode === 1 }
     const occurences = { op: false, ed: false }
-    for (const anime of res) {
-      for (const theme of anime.animethemes) {
-        for (const entry of theme.animethemeentries) {
-          if (!entry.episodes) continue
-          const [first] = entry.episodes.split('-')
+    for (const { themes } of res) {
+      for (const { type, entries } of themes) {
+        for (const { episodes } of entries) {
+          if (!episodes) continue
+          const [first] = episodes.split('-')
           if (first && parseInt(first) === this.mediaInfo.episode) {
-            if (theme.type === 'OP') occurences.op = true
-            else if (theme.type === 'ED') occurences.ed = true
+            if (type === 'OP') occurences.op = true
+            else if (type === 'ED') occurences.ed = true
           }
         }
       }

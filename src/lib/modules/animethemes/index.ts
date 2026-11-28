@@ -7,7 +7,7 @@ import type { introspection } from './graphql-env'
 const gql = initGraphQLTada<{ introspection: introspection }>()
 
 const client = new Client({
-  url: 'https://graphql.animethemes.moe',
+  url: 'https://rs.animethemes.moe/graphql',
   // the API only accepts POST requests
   preferGetMethod: false,
   exchanges: [cacheExchange, fetchExchange]
@@ -17,9 +17,9 @@ const debug = Debug('ui:animethemes')
 
 const Themes = gql(`
   query Themes($id: [Int!]) {
-    findAnimeByExternalSite(site: ANILIST, id: $id) {
+    filterAnimeByExternalSite(site: ANILIST, id: $id) {
       id,
-      animethemes(first: 500) {
+      themes {
         id,
         type,
         song {
@@ -27,8 +27,9 @@ const Themes = gql(`
           title {
             romaji
           },
-          performances(first: 100) {
+          staff {
             id,
+            role,
             artist {
               id,
               name {
@@ -37,11 +38,11 @@ const Themes = gql(`
             }
           }
         },
-        animethemeentries(first: 100) {
+        entries {
           id,
           episodes,
           version,
-          videos(first: 100) {
+          videos {
             nodes {
               id,
               link
@@ -57,5 +58,5 @@ export async function themes (id: number) {
   debug('fetching themes for id', id)
   const res = await client.query(Themes, { id: [id] })
   if (res.error) debug('failed to fetch themes for id', id, res.error)
-  return res.data?.findAnimeByExternalSite ?? []
+  return res.data?.filterAnimeByExternalSite ?? []
 }

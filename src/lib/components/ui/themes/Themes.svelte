@@ -50,18 +50,18 @@
       </div>
     {/each}
   {:then anime}
-    {#if anime[0]?.animethemes.length}
-      {#each anime[0].animethemes as theme (theme.id)}
+    {#if anime[0]?.themes.length}
+      {#each anime[0].themes as theme (theme.id)}
         <div class='bg-muted rounded-md px-7 py-4 gap-4 flex flex-col text-xs'>
           <div class='flex h-8 items-center'>
             <div class='w-12'>
               {theme.type}
             </div>
             <div class='text-base font-bold'>
-              {theme.song?.title.romaji} <span class='text-xs text-muted-foreground font-medium'>by</span> {theme.song?.performances.map(({ artist }) => artist.name.main).join(', ')}
+              {theme.song?.title.romaji} <span class='text-xs text-muted-foreground font-medium'>by</span> {theme.song?.staff.filter(({ role }) => role === 'Performance').map(({ artist }) => artist.name.main).join(', ')}
             </div>
           </div>
-          {#each theme.animethemeentries as entry (entry.id)}
+          {#each theme.entries as entry (entry.id)}
             {@const url = entry.videos.nodes[entry.videos.nodes.length - 1]?.link}
             <div class='flex h-8 items-center text-muted-foreground'>
               <div class='w-12'>
