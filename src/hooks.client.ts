@@ -79,6 +79,8 @@ if (typeof crypto.randomUUID === 'undefined') {
 }
 
 export const handleError: HandleClientError = async ({ error }) => {
+  console.error(error)
+
   if (error instanceof Error) {
     return { message: error.message }
   }

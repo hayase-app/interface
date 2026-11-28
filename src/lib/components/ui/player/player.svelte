@@ -275,6 +275,7 @@
     seekTo(currentTime + time)
   }
   function seekTo (time: number) {
+    if (!Number.isFinite(time)) return
     const oldTime = currentTime
     currentTime = time
     // WARN: this causes all subscriptions to video to re-run!!!
