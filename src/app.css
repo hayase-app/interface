@@ -7,7 +7,12 @@
   interpolate-size: allow-keywords;
   transition-behavior: allow-discrete;
   /* https://www.bram.us/2025/01/29/view-transitions-page-interactivity/ */
-  /* view-transition-name: none !important; */
+  /* Chromium can give the root capture 2 compositor effect nodes with the same ID, and the renderer then crashes on a CHECK. Capture #root instead. */
+  view-transition-name: none;
+}
+
+#root {
+  view-transition-name: app;
 }
 
 @layer base {
@@ -547,11 +552,11 @@ details,
   pointer-events: none;
 }
 
-:root::view-transition-old(root) {
+:root::view-transition-old(app) {
   animation-name: fade-out 0.2 ease-in-out forwards;
 }
 
-:root::view-transition-new(root) {
+:root::view-transition-new(app) {
   animation-name: fade-in 0.2 ease-in-out forwards;
 }
 
