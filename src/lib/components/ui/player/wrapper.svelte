@@ -106,6 +106,13 @@
         {#if mediaInfo}
           <Mediahandler {mediaInfo} />
         {/if}
+      {:catch error}
+        {#if !isMiniplayer}
+          <div class='w-full flex flex-col gap-2 justify-center items-center bg-background h-full text-center text-foreground'>
+            Failed to load torrent.<br />
+            <span class='text-muted-foreground text-sm'>{error instanceof Error ? error.message : 'Unknown error'}</span>
+          </div>
+        {/if}
       {/await}
     {/if}
   </div>

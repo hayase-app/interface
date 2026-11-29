@@ -78,7 +78,7 @@
       <SettingsNav {items} />
       <div class='mt-auto text-xs text-muted-foreground px-4 sm:px-2 py-3 md:py-5 flex flex-row lg:flex-col font-light gap-0.5 gap-x-4 flex-wrap'>
         <div>Interface v{version}</div>
-        <div>Native {#await native.version() then version}{version}{/await}</div>
+        <div>Native {#await native.version() then version}{version}{:catch}Unknown{/await}</div>
         {#if highEntropyValues}
           {#await highEntropyValues then { architecture, platform, platformVersion }}
             <div>{platform} {platformVersion} {architecture}</div>

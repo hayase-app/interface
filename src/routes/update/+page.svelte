@@ -23,6 +23,9 @@
             <InstallWaitButton />
           {:then _}
             <Button class='text-md font-bold' size='lg' on:click={native.updateAndRestart}>Update</Button>
+          {:catch error}
+            <div class='text-sm text-muted-foreground text-center mb-3'>Automatic update failed: {error instanceof Error ? error.message : 'Unknown error'}</div>
+            <Button class='text-md font-bold' size='lg' on:click={() => native.openURL('https://hayase.watch/download/')}>Download Manually</Button>
           {/await}
         {:else}
           {#await uiUpdate}

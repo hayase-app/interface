@@ -40,6 +40,19 @@
 
   $: selectedValue = value.map(({ label }) => label).join(', ') || placeholder
 
+  // cmdk-sv filters only on the first keystroke with Svelte 5, so the items are filtered here instead.
+  let search = ''
+  $: if (!open) search = ''
+
+  function filterItems (list: readonly value[], query: string) {
+    const normalized = query.trim().toLowerCase()
+    if (!normalized) return list
+    return list.filter(({ label, value }) => label.toLowerCase().includes(normalized) || value.toLowerCase().includes(normalized))
+  }
+
+  $: filteredItems = filterItems(items, search)
+  $: filteredGroups = groups.map(({ group, items }) => ({ group, items: filterItems(items, search) })).filter(({ items }) => items.length)
+
   // We want to refocus the trigger button when the user selects
   // an item from the list so users can continue navigating the
   // rest of the form with the keyboard.
@@ -92,11 +105,11 @@
     </Button>
   </svelte:fragment>
   <svelte:fragment slot='content' let:triggerId>
-    <Command.Root class={!$breakpoints.md ? 'max-h-none' : ''} onKeydown={navigate}>
+    <Command.Root class={!$breakpoints.md ? 'max-h-none' : ''} onKeydown={navigate} shouldFilter={false}>
       {#if !$breakpoints.md}
         <div class='h-0 w-full' tabindex='0' />
       {/if}
-      <Command.Input {placeholder} autofocus={false} class='h-9 placeholder:opacity-50' />
+      <Command.Input {placeholder} autofocus={false} class='h-9 placeholder:opacity-50' bind:value={search} />
       <Command.List class={!$breakpoints.md ? 'max-h-none flex-1' : ''}>
         <Command.Empty>No results found.</Command.Empty>
         {#if $inputType === 'dpad'}
@@ -113,7 +126,7 @@
           <Command.Separator />
         {/if}
         {#if groups.length}
-          {#each groups as g (g.group)}
+          {#each filteredGroups as g (g.group)}
             <Command.Group heading={g.group} class='overflow-y-auto'>
               {#each g.items as item (item.value)}
                 <Command.Item
@@ -137,7 +150,7 @@
           {/each}
         {:else}
           <Command.Group class='overflow-y-auto'>
-            {#each items as item (item.value)}
+            {#each filteredItems as item (item.value)}
               <Command.Item
                 class={cn('cursor-pointer', !multiple && 'flex-row-reverse justify-between')}
                 value={item.value}

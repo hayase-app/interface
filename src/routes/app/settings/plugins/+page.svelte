@@ -68,6 +68,8 @@
         </Button>
       </Plugincard>
     {/each}
+  {:catch error}
+    <p class='text-sm text-muted-foreground'>Failed to load plugins: {error instanceof Error ? error.message : 'Unknown error'}</p>
   {/await}
 </div>
 <Dialog.Root portal='#root' bind:open onOpenChange={close}>

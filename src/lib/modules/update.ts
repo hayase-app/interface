@@ -5,12 +5,16 @@ import native from './native'
 import { version } from '$app/env'
 
 async function compareVersions (): Promise<'ui' | 'client' | undefined> {
-  const nativeVersion = await native.version()
-  const releaseType = diff(version, nativeVersion)
-  if (!releaseType) return
-  if (releaseType === 'patch') return
+  try {
+    const nativeVersion = await native.version()
+    const releaseType = diff(version, nativeVersion)
+    if (!releaseType) return
+    if (releaseType === 'patch') return
 
-  return compare(version, nativeVersion) === -1 ? 'ui' : 'client'
+    return compare(version, nativeVersion) === -1 ? 'ui' : 'client'
+  } catch (error) {
+    console.error('Failed to compare the interface and native versions', error)
+  }
 }
 
 export const outdatedComponent = compareVersions()
