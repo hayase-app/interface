@@ -66,6 +66,8 @@
 
   import ProgressButton from './ui/button/progress-button.svelte'
   import { Banner } from './ui/img'
+  import { Label } from './ui/label'
+  import { Switch } from './ui/switch'
 
   import type { TorrentResult } from '#lib/modules/extensions/types'
 
@@ -79,6 +81,8 @@
   $: open = !!$searchStore?.media
 
   $: downloadMode = !!$searchStore?.download
+
+  let downloadMore = false
 
   $: searchResGenerator = !!$searchStore?.media && extensions.torrentResults({ media: $searchStore.media, episode: $searchStore.episode, resolution: $settings.searchQuality })
 
@@ -122,7 +126,8 @@
     if (!open || !$searchStore) return
     try {
       await server.backgroundDownload(hash, $searchStore.media.id, $searchStore.episode, link)
-      close()
+      if (downloadMore) $searchStore.episode += 1
+      else close()
       toast.success('Added to background downloads', {
         description: 'Progress is shown in the Downloads tab.',
         duration: 8000
@@ -262,6 +267,12 @@
               <span>Resolution</span>
               <SingleCombo bind:value={$settings.searchQuality} items={videoResolutions} forcePopover={true} portal='#episodeListTarget' class='w-32 shrink-0 grow border-border border' />
             </div>
+            {#if downloadMode}
+              <div class='flex items-center space-x-2'>
+                <Switch bind:checked={downloadMore} id='search-download-more' hideState={true} />
+                <Label for='search-download-more'>Download more</Label>
+              </div>
+            {/if}
           </div>
           <ProgressButton
             onclick={playBest}

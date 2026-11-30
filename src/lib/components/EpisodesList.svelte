@@ -1,5 +1,4 @@
 <script lang='ts'>
-  import Download from '@lucide/svelte/icons/download'
   import Play from '@lucide/svelte/icons/play'
   import Star from '@lucide/svelte/icons/star'
 
@@ -12,7 +11,6 @@
 
   import type { EpisodesResponse } from '#lib/modules/anizip/types'
 
-  import { searchStore } from '#lib'
   import Logo from '#lib/components/icons/Logo.svelte'
   import { episodes as _episodes, client, notes, type Media } from '#lib/modules/anilist'
   import { list, progress } from '#lib/modules/auth'
@@ -49,10 +47,6 @@
 
   function play (episode: number) {
     $playEp(media, episode)
-  }
-
-  function download (episode: number) {
-    searchStore.set({ media, episode, download: true })
   }
 
   export let following = client.following(media.id)
@@ -105,17 +99,8 @@
                 </div>
               </div>
             {/if}
-            {#if $settings.backgroundDownloads}
-              <Button
-                variant='ghost'
-                size='icon-sm'
-                class={cn('absolute top-2 z-10 shrink-0 text-muted-foreground select:text-accent-foreground right-[0.7rem]')}
-                on:click={e => { e.stopPropagation(); download(episode) }}>
-                <Download class='size-3.5' />
-              </Button>
-            {/if}
             <div class='flex-grow py-3 px-4 flex flex-col'>
-              <div class='font-bold mb-2 line-clamp-1 shrink-0 text-[12.8px] pr-8'>
+              <div class='font-bold mb-2 line-clamp-1 shrink-0 text-[12.8px]'>
                 {episode}. {title?.en ?? 'Episode ' + episode}
               </div>
               {#if watched || completed}

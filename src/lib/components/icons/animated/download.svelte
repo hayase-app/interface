@@ -2,7 +2,7 @@
   import { cn } from '#lib/utils'
 
   export let color = 'currentColor'
-  export let size = 24
+  export let size: number | string = 24
   export let strokeWidth = 2
   let className = ''
 

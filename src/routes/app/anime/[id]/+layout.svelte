@@ -13,7 +13,7 @@
   import { Clapperboard } from '#lib/components/icons/animated'
   import { bannerSrc, hideBanner } from '#lib/components/ui/banner'
   import { Button } from '#lib/components/ui/button'
-  import { PlayButton, BookmarkButton, FavoriteButton, TransitionButton } from '#lib/components/ui/button/extra'
+  import { PlayButton, BookmarkButton, DownloadButton, FavoriteButton, TransitionButton } from '#lib/components/ui/button/extra'
   import * as Dialog from '#lib/components/ui/dialog'
   import { Load } from '#lib/components/ui/img'
   import { Profile } from '#lib/components/ui/profile'
@@ -137,6 +137,7 @@
       </div>
       <FavoriteButton {media} variant='secondary' size='icon' class='min-[380px]:-order-1 md:order-none select:!text-custom' />
       <BookmarkButton {media} variant='secondary' size='icon' class='min-[380px]:-order-2 md:order-none select:!text-custom' />
+      <DownloadButton {media} variant='secondary' size='icon' class='min-[380px]:-order-3 md:order-none select:!text-custom' />
       <TransitionButton size='icon' variant='secondary' on:click={share} class='hidden min-[380px]:flex select:!text-custom'>
         <div slot='base'>
           <Share2 class='size-4' />
