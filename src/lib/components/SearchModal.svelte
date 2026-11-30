@@ -240,7 +240,7 @@
 <svelte:window on:drop={handleTransfer} on:paste={handleTransfer} />
 
 <Dialog.Root bind:open onOpenChange={close} portal='#episodeListTarget'>
-  <Dialog.Content class='bg-background h-full max-w-5xl w-full max-h-[calc(100%-1rem)] border-b-0 !rounded-b-none mt-2 p-0 items-center flex-col flex lg:rounded-t-xl overflow-clip z-[100] gap-0'>
+  <Dialog.Content class='bg-background h-full max-w-5xl w-full max-h-full 2xs:max-h-[calc(100%-1rem)] border-b-0 !rounded-b-none 2xs:mt-2 p-0 items-center flex-col flex lg:rounded-t-xl overflow-clip z-[100] gap-0'>
     <!-- this hacky thing is required for dialog root focus trap... pitiful -->
     <div class='size-0' tabindex='0' />
     {#if $searchStore}
@@ -248,36 +248,47 @@
         <Banner media={$searchStore.media} class='object-cover size-full absolute bottom-[0.5px] left-0 -z-10 opacity-40' />
         <div class='w-full h-[70%] bg-gradient-to-t from-background/80 to-transparent' />
       </div>
-      <div class='gap-4 w-full relative h-full flex flex-col pt-8' style:--custom={$searchStore.media.coverImage?.color ?? '#fff'} style:--red={r} style:--green={g} style:--blue={b}>
-        <div class='px-4 sm:px-6 space-y-4'>
-          <div class='font-weight-bold text-2xl font-bold text-ellipsis text-nowrap overflow-hidden'>{title($searchStore.media)}</div>
+      <div class='gap-4 w-full relative h-full flex flex-col pt-3 2xs:pt-8' style:--custom={$searchStore.media.coverImage?.color ?? '#fff'} style:--red={r} style:--green={g} style:--blue={b}>
+        <div class='px-4 sm:px-6 space-y-3 2xs:space-y-4'>
+          <div class='space-y-1 pr-6 2xs:pr-0'>
+            {#if downloadMode}
+              <div class='flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-custom'>
+                <Download class='size-4 shrink-0' />
+                <span class='min-w-0 text-ellipsis text-nowrap overflow-hidden'>Background Download</span>
+              </div>
+            {/if}
+            <div class='font-weight-bold text-2xl font-bold text-ellipsis text-nowrap overflow-hidden'>{title($searchStore.media)}</div>
+            {#if downloadMode}
+              <p class='hidden 2xs:block text-xs sm:text-sm text-muted-foreground'>The selected torrent downloads in the background and does not play. Progress shows in Client &gt; Downloads.</p>
+            {/if}
+          </div>
           <div class='flex items-center relative scale-parent'>
             <Input
-              class='pl-9 select:bg-accent select:text-accent-foreground shadow-sm no-scale placeholder:opacity-50'
+              class='pl-9 h-8 text-xs 2xs:h-9 2xs:text-sm select:bg-accent select:text-accent-foreground shadow-sm no-scale placeholder:opacity-50'
               placeholder='Filter by text, or paste a magnet link or torrent file here to specify a torrent manually'
               bind:value={inputText} />
             <MagnifyingGlass class='h-4 w-4 shrink-0 opacity-50 absolute left-3 text-muted-foreground z-10 pointer-events-none' />
           </div>
-          <div class='flex items-center gap-4 justify-around flex-wrap'>
+          <div class='flex items-center gap-3 2xs:gap-4 justify-around flex-wrap max-2xs:text-xs'>
             <div class='flex items-center space-x-2 grow'>
               <span>Episode</span>
-              <Input type='number' inputmode='numeric' pattern='[0-9]*' min='0' max='65536' bind:value={$searchStore.episode} class='w-32 shrink-0 grow' />
+              <Input type='number' inputmode='numeric' pattern='[0-9]*' min='0' max='65536' bind:value={$searchStore.episode} class='w-32 shrink-0 grow h-8 text-xs 2xs:h-9 2xs:text-sm' />
             </div>
             <div class='flex items-center space-x-2 grow'>
               <span>Resolution</span>
-              <SingleCombo bind:value={$settings.searchQuality} items={videoResolutions} forcePopover={true} portal='#episodeListTarget' class='w-32 shrink-0 grow border-border border' />
+              <SingleCombo bind:value={$settings.searchQuality} items={videoResolutions} forcePopover={true} portal='#episodeListTarget' class='w-32 shrink-0 grow border-border border h-8 text-xs 2xs:h-9 2xs:text-sm' />
             </div>
             {#if downloadMode}
               <div class='flex items-center space-x-2'>
                 <Switch bind:checked={downloadMore} id='search-download-more' hideState={true} />
-                <Label for='search-download-more'>Download more</Label>
+                <Label for='search-download-more' class='text-xs 2xs:text-sm'>Download more</Label>
               </div>
             {/if}
           </div>
           <ProgressButton
             onclick={playBest}
             size='default'
-            class='w-full font-bold bg-custom select:bg-custom-600 text-contrast'
+            class='w-full font-bold bg-custom select:bg-custom-600 text-contrast h-8 text-xs 2xs:h-9 2xs:text-sm'
             bind:animating>
             {downloadMode ? 'Auto Download Best' : 'Auto Select Torrent'}
           </ProgressButton>
