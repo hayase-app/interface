@@ -269,12 +269,6 @@ function navigateDPad (direction = 'up', e: KeyboardEvent) {
 
   const currentElement = getElementPosition(document.activeElement as HTMLElement)
 
-  if (inInputEl(currentElement.element)) {
-    const input = currentElement.element
-    if (direction === 'left' && input.selectionStart !== 0) return
-    if (direction === 'right' && input.selectionEnd !== input.value.length) return
-  }
-
   e.preventDefault()
   e.stopPropagation()
 
@@ -359,8 +353,18 @@ window.addEventListener('keydown', navigate)
 
 let repeatCount = 0
 
+function canMoveCaret (direction: Direction) {
+  const element = document.activeElement as HTMLElement | null
+  if (!element || !inInputEl(element)) return false
+  if (direction === 'left') return element.selectionStart !== 0
+  if (direction === 'right') return element.selectionEnd !== element.value.length
+  return false
+}
+
 export function navigate (e: KeyboardEvent) {
   if (e.key in DirectionKeyMap) {
+    // let the browser move the caret inside text inputs, without the repeat throttle
+    if (canMoveCaret(DirectionKeyMap[e.key as 'ArrowDown' | 'ArrowUp' | 'ArrowLeft' | 'ArrowRight'])) return
     // slow down, so its not as jarring
     repeatCount = e.repeat ? ++repeatCount % 8 : 0
     e.preventDefault()
