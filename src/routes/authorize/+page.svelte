@@ -12,7 +12,9 @@
 
   // The Android app can open this page in the system browser, which does not share the channel with the app.
   // TODO: in the future all the isIOS checks in */auth/*.ts should be replaced with isMobile and this should be deleted.
-  const isSystemBrowser = SUPPORTS.isAndroid && !navigator.userAgent.includes('; wv)') && !window.opener
+  // Chrome on large tablets sends a desktop UA without "Android". Chromium exposes the Contact Picker API only on Android.
+  const isAndroid = SUPPORTS.isAndroid || 'ContactsManager' in window
+  const isSystemBrowser = isAndroid && !navigator.userAgent.includes('; wv)') && !window.opener
   if (isSystemBrowser) {
     location.href = 'hayase://authorize/' + search
   } else {
