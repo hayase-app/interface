@@ -38,12 +38,12 @@
     {#each checks as { promise, title, pending } (promise)}
       <div class='flex items-center leading-none text-sm text-nowrap'>
         {#await promise}
-          <div class='w-4 h-4 relative animate-spin mr-2.5'>
+          <div class='w-4 h-4 shrink-0 relative animate-spin mr-2.5'>
             <div class='w-4 h-4 border-2 rounded-[50%] border-border border-b-border' />
           </div>
           {title} -&nbsp;<span class='text-muted-foreground text-xs text-wrap'>{pending}</span>
         {:then { status, text, slot }}
-          <Badge variant={status} class='w-4 h-4 rounded-[50%] p-[3px] justify-center items-center mr-2.5'>
+          <Badge variant={status} class='w-4 h-4 shrink-0 rounded-[50%] p-[3px] justify-center items-center mr-2.5'>
             {#if status === 'success'}
               <Check strokeWidth='4px' />
             {:else if status === 'warning'}

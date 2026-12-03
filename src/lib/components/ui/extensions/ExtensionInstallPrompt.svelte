@@ -5,6 +5,7 @@
 </script>
 
 <script lang='ts'>
+  import { onMount } from 'svelte'
   import { toast } from 'svelte-sonner'
 
   import ExtensionCard from './ExtensionCard.svelte'
@@ -49,7 +50,10 @@
     isOpen = false
   }
 
-  $: if ($extensionInstalURL) fetchManifest($extensionInstalURL)
+  let mounted = false
+  onMount(() => { mounted = true })
+
+  $: if (mounted && $extensionInstalURL) fetchManifest($extensionInstalURL)
 
   afterNavigate(() => {
     if ($extensionInstalURL) fetchManifest($extensionInstalURL)
