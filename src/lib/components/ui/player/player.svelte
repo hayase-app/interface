@@ -112,7 +112,8 @@
 
   // elements
   let fullscreenElement: HTMLElement | null = null
-  let video: Pick<HTMLVideoElement, 'currentTime' | 'play' | 'pause' | 'audioTracks' | 'videoTracks' | 'requestVideoFrameCallback' | 'cancelVideoFrameCallback' |'clientWidth' | 'clientHeight' | 'getVideoPlaybackQuality' | 'playbackRate' | 'load' |'src'>
+  let video: Pick<HTMLVideoElement, 'currentTime' | 'play' | 'pause' | 'audioTracks' | 'videoTracks' | 'requestVideoFrameCallback' | 'cancelVideoFrameCallback' |'clientWidth' | 'clientHeight' | 'getVideoPlaybackQuality' | 'playbackRate' | 'defaultPlaybackRate' | 'load' |'src'>
+  $: if (video) video.defaultPlaybackRate = $playbackRateStore
   let wrapper: HTMLDivElement
 
   let canvasSource: CanvasImageSource

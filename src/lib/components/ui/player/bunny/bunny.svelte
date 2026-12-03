@@ -43,6 +43,7 @@
   export let muted = false
   export let volume = 1
   export let playbackRate = 1
+  export let defaultPlaybackRate = 1
   export let readyState = 0
   export let buffered: SvelteMediaTimeRange[] = []
   export let videoWidth = 0
