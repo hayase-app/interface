@@ -484,6 +484,7 @@
     }
   }
   function ss () {
+    deband?.render()
     screenshot(deband?.canvas ?? canvasSource, videoWidth, videoHeight, subtitles)
   }
   let fitWidth = false

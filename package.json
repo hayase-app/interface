@@ -97,7 +97,7 @@
 		"tailwind-variants": "^3.3.1",
 		"uint8-util": "^2.3.2",
 		"urql": "^5.0.4",
-		"video-deband": "^1.0.9",
+		"video-deband": "^1.0.10",
 		"wonka": "^6.3.6",
 		"workbox-core": "^7.4.1",
 		"workbox-precaching": "^7.4.1",

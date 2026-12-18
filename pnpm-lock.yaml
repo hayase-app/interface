@@ -141,8 +141,8 @@ importers:
         specifier: ^5.0.4
         version: 5.0.4(@urql/core@6.0.3(graphql@16.10.0))(react@19.0.0)
       video-deband:
-        specifier: ^1.0.9
-        version: 1.0.9
+        specifier: ^1.0.10
+        version: 1.0.10
       wonka:
         specifier: ^6.3.6
         version: 6.3.6
@@ -2866,8 +2866,8 @@ packages:
   tsconfig-paths@3.15.0:
     resolution: {integrity: sha512-2Ac2RgzDe/cn48GvOe3M+o82pEFewD3UPbyoUHHdKasHwJKjds4fLXWf/Ux5kATBKN20oaFGu+jbElp1pos0mg==}
 
-  twgl.js@5.5.4:
-    resolution: {integrity: sha512-6kFOmijOpmblTN9CCwOTCxK4lPg7rCyQjLuub6EMOlEp89Ex6yUcsMjsmH7andNPL2NE3XmHdqHeP5gVKKPhxw==}
+  twgl.js@7.0.5:
+    resolution: {integrity: sha512-M3y6oxcVOSvUmOg5lkiLwY90lvoB4++sdi2SFryfrGxG1qCcQINFRImE9xVg+Vc3JwSn8ZxlLcBpcyxDy9VvSQ==}
 
   type-check@0.4.0:
     resolution: {integrity: sha512-XleUoc9uwGXqjWwXaUTZAmzMcFZ5858QA2vvx1Ur5xIcixXIP+8LnFDgRplU30us6teqdlskFfu+ae4K79Ooew==}
@@ -2945,8 +2945,8 @@ packages:
     peerDependencies:
       svelte: ^4.0.0 || ^5.0.0-next.1
 
-  video-deband@1.0.9:
-    resolution: {integrity: sha512-WDFy0jhd8phsPw1oirtLLCsjJ1YBiUmMKzAj947o7T2sMX5bMAewDfQ8nwPDM9Z3NQ51Wr/jWB/QyOLNJD3wzQ==}
+  video-deband@1.0.10:
+    resolution: {integrity: sha512-Y6zJsId6eAOq7R7NYlQU5yeY+TK3fUKAKvPdtUBP5j1MFqwPiJLBsGM+3+H8NPqS6gK86DIYXHku3zACDeVy2w==}
 
   vite-plugin-devtools-json@1.1.2:
     resolution: {integrity: sha512-C8AdDdRniqUxA1XT2Gqny/j3hGFx5NwlfJPVEvdMVo1qeO/44Ado361sLm3DDwNxPLZnPHQHgeEIMULl7dN9Pw==}
@@ -5859,7 +5859,7 @@ snapshots:
       minimist: 1.2.8
       strip-bom: 3.0.0
 
-  twgl.js@5.5.4: {}
+  twgl.js@7.0.5: {}
 
   type-check@0.4.0:
     dependencies:
@@ -5955,10 +5955,10 @@ snapshots:
       bits-ui: 0.21.16(svelte@5.59.2(@typescript-eslint/types@8.74.0))
       svelte: 5.59.2(@typescript-eslint/types@8.74.0)
 
-  video-deband@1.0.9:
+  video-deband@1.0.10:
     dependencies:
       rvfc-polyfill: 1.0.8
-      twgl.js: 5.5.4
+      twgl.js: 7.0.5
 
   vite-plugin-devtools-json@1.1.2(vite@8.4.0(@types/node@25.6.0)(esbuild@0.27.2)(jiti@2.7.0)(terser@5.43.1)(yaml@2.6.0)):
     dependencies:
