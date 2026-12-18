@@ -20,15 +20,8 @@ export const UserListMedia = gql(`
     id,
     status,
     nextAiringEpisode {
-      episode
-    },
-    relations {
-      edges {
-        relationType(version:3)
-        node {
-          id
-        }
-      }
+      episode,
+      airingAt
     }
   }
 `)
@@ -118,7 +111,8 @@ synonyms,
 nextAiringEpisode {
   id,
   timeUntilAiring,
-  episode
+  episode,
+  airingAt
 },
 startDate {
   year,
@@ -260,12 +254,10 @@ export const Viewer = gql(`
   }
 `, [UserFrag])
 
+// only the sequel section reads relations, and it only reads the completed list
 export const UserLists = gql(`
   query UserLists($id: Int) {
-    MediaListCollection(userId: $id, type: ANIME, forceSingleCompletedList: true, sort: UPDATED_TIME_DESC) {
-      user {
-        id
-      }
+    MediaListCollection(userId: $id, type: ANIME, status_not_in: [COMPLETED], sort: UPDATED_TIME_DESC) {
       lists {
         status,
         entries {
@@ -273,6 +265,26 @@ export const UserLists = gql(`
           ...FullMediaList,
           media {
             ...UserListMedia
+          }
+        }
+      }
+    }
+    completed: MediaListCollection(userId: $id, type: ANIME, status_in: [COMPLETED], forceSingleCompletedList: true, sort: UPDATED_TIME_DESC) {
+      lists {
+        status,
+        entries {
+          id,
+          ...FullMediaList,
+          media {
+            ...UserListMedia,
+            relations {
+              edges {
+                relationType(version:3)
+                node {
+                  id
+                }
+              }
+            }
           }
         }
       }
@@ -297,12 +309,17 @@ export const UpdateUser = gql(`
   }
 `, [UserFrag])
 
+// the user lists read nextAiringEpisode, so a schedule fetch also updates continue watching. episode and airingAt share 1 cache record, so always select both
 export const ScheduleMedia = gql(`
   fragment ScheduleMedia on Media @_unmask {
     id,
     coverImage { extraLarge, color },
     title {
       userPreferred
+    }
+    nextAiringEpisode {
+      episode,
+      airingAt
     }
     aired: airingSchedule(page: 1, perPage: 50, notYetAired: false) {
       n: nodes {
@@ -571,13 +588,13 @@ export const RecrusiveRelations = gql(`
         ...RelationMedia,
         relations {
           edges {
-            relationType,
+            relationType(version:3),
             node {
               type,
               ...RelationMedia,
               relations {
                 edges {
-                  relationType,
+                  relationType(version:3),
                   node {
                     type,
                     ...RelationMedia

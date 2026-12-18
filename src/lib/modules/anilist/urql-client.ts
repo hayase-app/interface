@@ -140,14 +140,11 @@ export default new class URQLClient extends Client {
                 debug('cache update DeleteMediaListEntry', id)
                 cache.updateQuery({ query: UserLists, variables: { id: this.viewer.value?.viewer?.id } }, data => {
                   debug('cache update DeleteMediaListEntry, UserLists', data)
-                  if (!data?.MediaListCollection?.lists) return data
-                  data.MediaListCollection.lists = data.MediaListCollection.lists.map(list => {
-                    if (!list?.entries) return list
-                    return {
-                      ...list,
-                      entries: list.entries.filter(entry => entry?.id !== id)
+                  for (const collection of [data?.MediaListCollection, data?.completed]) {
+                    for (const list of collection?.lists ?? []) {
+                      if (list?.entries) list.entries = list.entries.filter(entry => entry?.id !== id)
                     }
-                  })
+                  }
                   return data
                 })
               },
@@ -159,18 +156,22 @@ export default new class URQLClient extends Client {
                 if (!mediaId || !entry) return
                 cache.updateQuery({ query: UserLists, variables: { id: this.viewer.value?.viewer?.id } }, data => {
                   debug('cache update SaveMediaListEntry, UserLists', data)
-                  if (!data?.MediaListCollection?.lists) return data
+                  if (!data?.MediaListCollection?.lists || !data.completed?.lists) return data
+                  const lists = [...data.MediaListCollection.lists, ...data.completed.lists]
 
                   const status =
                     result.SaveMediaListEntry?.status ??
-                    data.MediaListCollection.lists.find(l => l?.status && l.entries?.find(e => e?.media?.id === mediaId))?.status ??
+                    lists.find(l => l?.status && l.entries?.find(e => e?.media?.id === mediaId))?.status ??
                     'PLANNING'
                   debug('status', status)
 
-                  const lists = data.MediaListCollection.lists
-                  if (!lists.some(l => l?.status === status)) {
-                    // @ts-expect-error a new list needs a typename, or graphcache cannot write it and drops the entry
-                    lists.push({ status, entries: [], __typename: 'MediaListGroup' })
+                  // the completed list is in its own collection
+                  const target = status === 'COMPLETED' ? data.completed.lists : data.MediaListCollection.lists
+                  if (!target.some(l => l?.status === status)) {
+                    // a new list needs a typename, or graphcache cannot write it and drops the entry
+                    const list = { status, entries: [], __typename: 'MediaListGroup' }
+                    target.push(list)
+                    lists.push(list)
                   }
 
                   for (const list of lists) {
@@ -182,7 +183,7 @@ export default new class URQLClient extends Client {
                   }
                   debug('lists', lists)
 
-                  return { ...data, MediaListCollection: { ...data.MediaListCollection, lists } }
+                  return data
                 })
               },
               SaveThreadComment: (_result, args, cache, _info) => {
@@ -281,7 +282,7 @@ export default new class URQLClient extends Client {
             MediaTitle: () => null,
             MediaCoverImage: () => null,
             AiringSchedule: () => null,
-            MediaListCollection: e => (e.user as {id: string | null}).id,
+            MediaListCollection: () => null,
             MediaListGroup: e => e.status as string | null,
             UserAvatar: () => null,
             UserOptions: () => null,

@@ -1,5 +1,6 @@
 <script lang='ts'>
   import Dagre from '@dagrejs/dagre'
+  import Galaxy from '@lucide/svelte/icons/galaxy'
   import Maximize2 from '@lucide/svelte/icons/maximize-2'
   import Minimize2 from '@lucide/svelte/icons/minimize-2'
   import { SvelteFlow, Background, useSvelteFlow, type Node, type Edge, Controls, ControlButton, type NodeTypes } from '@xyflow/svelte'
@@ -15,14 +16,16 @@
 
   import Refresh from '#lib/components/icons/animated/refresh.svelte'
   import { client } from '#lib/modules/anilist'
+  import { cn } from '#lib/utils'
 
   export let media: Media
 
   export let expanded: boolean
 
-  // WARN: this is non-reactive, only set on init, but it shouldn't matter as the anime page can only navigate to entries already visible in the graph
-  // this is done to make sure the graph doesn't reset when navigating to a relation
-  const nodesStore = client.relationsTree(media)
+  const showSameUniverse = writable(false)
+
+  // the client gives back the same tree for each media that the tree registered, so the graph does not reset when navigating to a relation
+  $: nodesStore = client.relationsTree(media, $showSameUniverse)
 
   const nodes = writable<Node[]>([])
   const edges = writable<Edge[]>([])
@@ -112,7 +115,8 @@
   }
 
   function refresh () {
-    client._generateRelationsTree(nodesStore, media, true)
+    const tree = client._relationsTreeCache.get(media.id)
+    if (tree) client._generateRelationsTree(tree, media, true)
   }
 
   onMount(() => {
@@ -150,6 +154,9 @@
     </ControlButton>
     <ControlButton onclick={refresh} class='animated-icon'>
       <Refresh />
+    </ControlButton>
+    <ControlButton onclick={() => { $showSameUniverse = !$showSameUniverse }} title={$showSameUniverse ? 'Hide same universe relations' : 'Show same universe relations'} class={cn('[&_svg]:!fill-none', $showSameUniverse && '[&_svg]:!stroke-custom')}>
+      <Galaxy />
     </ControlButton>
   </Controls>
 </SvelteFlow>

@@ -49,7 +49,7 @@ class AnilistClient {
 
   medialists = derived(this.userlists, $userlists => {
     const map = new Map<number, ResultOf<typeof FullMediaList>>()
-    for (const list of $userlists?.data?.MediaListCollection?.lists ?? []) {
+    for (const list of [...$userlists?.data?.MediaListCollection?.lists ?? [], ...$userlists?.data?.completed?.lists ?? []]) {
       for (const entry of list?.entries ?? []) {
         if (entry?.mediaId) map.set(entry.mediaId, entry)
       }
@@ -68,8 +68,11 @@ class AnilistClient {
       if (!entry?.mediaId) return false
       if (entry.media?.status === 'FINISHED') return true
       const progress = entry.progress ?? 0
+      const next = entry.media?.nextAiringEpisode
+      // the cached next episode can air after the last fetch, then it is the latest aired episode
+      const nextHasAired = !!next && next.airingAt * 1000 <= Date.now()
       // +2 is for series that don't have the next airing episode scheduled, but are still some-how airing, AL likes to fuck this up a lot, -1 is because we care about the latest aired available episode, not the next aired episode
-      return progress < (entry.media?.nextAiringEpisode?.episode ?? (progress + 2)) - 1
+      return progress < (next?.episode ?? (progress + 2)) - (nextHasAired ? 0 : 1)
     }).map(entry => entry!.mediaId)
 
     debug('continueIDs: found IDs', ids)
@@ -79,7 +82,7 @@ class AnilistClient {
 
   sequelIDs = derivedArray(this.userlists, $userLists => {
     debug('sequelIDs: checking for IDs')
-    const mediaList = $userLists?.data?.MediaListCollection?.lists?.find(list => list?.status === 'COMPLETED')?.entries
+    const mediaList = $userLists?.data?.completed?.lists?.find(list => list?.status === 'COMPLETED')?.entries
     if (!mediaList) return []
 
     const ids = [...new Set(mediaList.flatMap(entry => {
@@ -306,20 +309,42 @@ class AnilistClient {
 
   _relationsTreeCache = new Map<number, RelationsStore>()
 
-  relationsTree (media: ResultOf<typeof FullMedia>): RelationsStore {
-    if (this._relationsTreeCache.has(media.id)) return this._relationsTreeCache.get(media.id)!
+  // the tree always holds the same universe relations, so a change of the filter does not build the tree again
+  relationsTree (media: ResultOf<typeof FullMedia>, showSameUniverse: boolean) {
+    let store = this._relationsTreeCache.get(media.id)
+    if (!store) {
+      store = writable({ nodes: new Map(), edges: new Map() })
+      this._generateRelationsTree(store, media)
+    }
 
-    const store: RelationsStore = writable({ nodes: new Map(), edges: new Map() })
+    return derived(store, tree => {
+      if (showSameUniverse) return tree
 
-    this._generateRelationsTree(store, media)
-
-    return store
+      const { nodes, edges } = tree
+      // same universe relations connect separate series. without them, the tree also hides the media that only they reach from the current media
+      const visibleEdges = [...edges].filter(([, edge]) => edge.data?.relationType !== 'SAME_UNIVERSE')
+      const reached = new Set([media.id])
+      for (const id of reached) {
+        for (const [, edge] of visibleEdges) {
+          const ids = edge.data?.ids as number[]
+          if (ids.includes(id)) {
+            for (const other of ids) reached.add(other)
+          }
+        }
+      }
+      return {
+        nodes: new Map([...nodes].filter(([id]) => reached.has(id))),
+        edges: new Map(visibleEdges.filter(([, edge]) => (edge.data?.ids as number[]).every(id => reached.has(id))))
+      }
+    })
   }
 
-  async _generateRelationsTree (store: RelationsStore, media: RelationTreeMedia, reload = false) {
+  async _generateRelationsTree (store: RelationsStore, media: NonNullable<RelationTreeMedia>, reload = false) {
     const { nodes, edges } = get(store)
 
     const startMedia = media
+    // music links to anime that are not related to each other. a tree from an anime shows the music, but does not follow its relations
+    const rootIsMusic = startMedia.format === 'MUSIC'
 
     const position = { x: 0, y: 0 }
 
@@ -328,8 +353,9 @@ class AnilistClient {
     const processEdges = (media: RelationTreeMedia, depth = 0) => {
       if (!media) return
       if ('type' in media && media.type !== 'ANIME') return
+      const isMusic = !rootIsMusic && depth > 0 && media.format === 'MUSIC'
       if (!nodes.has(media.id)) {
-        if (depth >= 2) lastEdgeMedia.add(media.id)
+        if (depth >= 2 && !isMusic) lastEdgeMedia.add(media.id)
         nodes.set(media.id, {
           id: '' + media.id,
           data: { id: media.id, media },
@@ -337,7 +363,7 @@ class AnilistClient {
         })
       }
 
-      if (depth >= 2) return
+      if (depth >= 2 || isMusic) return
 
       for (const edge of media.relations?.edges ?? []) {
         if (!edge?.node) continue
@@ -359,7 +385,7 @@ class AnilistClient {
           id: 'e' + edgeName,
           source: '' + (isPrequel ? node.id : media.id),
           target: '' + (isPrequel ? media.id : node.id),
-          data: { ids: [media.id, node.id] },
+          data: { ids: [media.id, node.id], relationType },
           animated: true,
           label: isPrequel ? 'SEQUEL' : relationType?.replaceAll('_', ' ') ?? ''
         })
@@ -369,11 +395,14 @@ class AnilistClient {
       }
     }
 
-    const processMedia = (media: Array<typeof startMedia>) => {
+    const processMedia = (media: RelationTreeMedia[]) => {
       const totalSize = nodes.size + edges.size
       for (const m of media) processEdges(m)
 
-      for (const id of nodes.keys()) this._relationsTreeCache.set(id, store)
+      // the page of a media shows this tree only if the tree reaches the media without a music entry. other media build their own tree
+      for (const [id, node] of nodes) {
+        if (id === startMedia.id || (!rootIsMusic && node.data.media.format !== 'MUSIC')) this._relationsTreeCache.set(id, store)
+      }
       if (totalSize !== (nodes.size + edges.size)) store.set({ nodes, edges })
     }
     processMedia([startMedia])
@@ -389,7 +418,7 @@ class AnilistClient {
   }
 }
 
-type RelationsStore = Writable<{ nodes: Map<number, Node>, edges: Map<string, Edge> }>
+type RelationsStore = Writable<{ nodes: Map<number, Node<{ id: number, media: NonNullable<RelationTreeMedia> }>>, edges: Map<string, Edge> }>
 
 // sveltekit/vite does the funny and evaluates at compile, this is a hack to fix development mode
 const client = (typeof indexedDB !== 'undefined' && new AnilistClient()) as AnilistClient
