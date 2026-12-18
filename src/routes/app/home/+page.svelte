@@ -101,14 +101,14 @@
   })
 </script>
 
-<div class='grow h-full min-w-0 -ml-14 pl-14 overflow-y-scroll' use:dragScroll on:scroll={handleScroll}>
+<div class='grow h-full min-w-0 md:-ml-14 md:pl-14 overflow-y-scroll supports-[anchor-scope:--card]:relative' use:dragScroll on:scroll={handleScroll}>
   <Banner />
   {#each $sectionQueries as { title, query, variables }, i (i)}
     <div class='flex px-4 pt-5 items-end cursor-pointer text-muted-foreground relative z-[1]'>
       <div class='font-semibold text-lg leading-none select:text-foreground' use:click={() => search(variables)}>{title}</div>
       <div class='ml-auto text-xs select:text-foreground' use:click={() => search(variables)}>View More</div>
     </div>
-    <div class='flex overflow-x-scroll select:-ml-14 select:pl-14 select:-mt-40 select:pt-40 -mb-5 pb-5 relative group [overflow-anchor:none] [content-visibility:auto] [contain-intrinsic-block-size:auto_323px] select:[content-visibility:visible] focus-within:[content-visibility:visible]' use:dragScroll>
+    <div class='flex overflow-x-scroll select:-ml-14 select:pl-14 select:-mt-40 select:pt-40 -mb-5 pb-5 relative supports-[anchor-scope:--card]:static group [overflow-anchor:none] [content-visibility:auto] [contain-intrinsic-block-size:auto_323px] select:[content-visibility:visible] focus-within:[content-visibility:visible]' use:dragScroll>
       <QueryCard {query} />
     </div>
   {/each}

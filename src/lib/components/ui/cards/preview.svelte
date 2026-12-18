@@ -88,15 +88,33 @@
     background: linear-gradient(180deg, hsla(from var(--muted, #000) h s l / 0) 0%, hsla(from var(--muted, #0a0a0a) h s l / 0) 80%, hsla(from var(--muted, #0a0a0a) h s l / 0.89) 95%, var(--muted, #0a0a0a) 100%);
   }
   .absolute-container {
+    --offset-x: -50%;
     will-change: transform;
     animation: 0.3s ease 0s 1 load-in;
-    transform: translate3d(-50%, 0, 0) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(1) scaleY(1);
+    transform: translate3d(var(--offset-x), 0, 0) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(1) scaleY(1);
     opacity: 1;
+  }
+  /* Do not use position: fixed here: the scroll chain follows the containing block, so wheel input over a fixed preview does not scroll the page.
+     The containing block must be the page scroller. The pages make the scroller relative and the elements between the scroller and the preview static for this @supports condition. */
+  @supports (anchor-scope: --card) {
+    .absolute-container {
+      --offset-x: 0;
+      position-anchor: --card;
+      inset: auto;
+      left: clamp(0.5rem, anchor(center) - 9rem, 100% - 18rem);
+      top: calc(anchor(center) - 10rem);
+      margin: 0;
+    }
+  }
+  /* The card wrapper does not scale on press while the preview shows, because a transform makes the wrapper the containing block of the preview. */
+  :global(:active) > .absolute-container {
+    transition: scale 0.1s ease-in-out;
+    scale: 0.98;
   }
   @keyframes load-in {
     from {
       opacity: 0;
-      transform: translate3d(-50%, 1.2rem, 0) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(0.95) scaleY(0.95);
+      transform: translate3d(var(--offset-x), 1.2rem, 0) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(0.95) scaleY(0.95);
     }
   }
 </style>

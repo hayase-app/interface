@@ -34,7 +34,8 @@
   export let first = false
 </script>
 
-<div class='text-foreground cursor-pointer shrink-0 relative pointer-events-auto active:z-[10] focus-visible:z-[10] [contain-intrinsic-size:auto_11.5rem_auto_323px]'
+<div class='text-foreground cursor-pointer shrink-0 relative supports-[anchor-scope:--card]:static pointer-events-auto active:z-[10] focus-visible:z-[10] [anchor-scope:--card] [anchor-name:--card] [contain-intrinsic-size:auto_11.5rem_auto_323px]'
+  class:no-scale={!hidden && hoverable}
   style:content-visibility={hidden ? 'auto' : 'visible'}
   use:hover={[onclick, onhover]}>
   {#if !hidden && hoverable}
