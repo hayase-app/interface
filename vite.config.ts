@@ -6,7 +6,7 @@ import staticAdapter, { type AdapterOptions } from '@sveltejs/adapter-static'
 import { sveltekit } from '@sveltejs/kit/vite'
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte'
 import license from 'rollup-plugin-license'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, normalizePath, type Plugin } from 'vite'
 import devtoolsJson from 'vite-plugin-devtools-json'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
 
@@ -182,7 +182,7 @@ export default defineConfig({
       debug: resolve(import.meta.dirname, 'src/patches/debug.ts')
     }
   },
-  server: { port: 7344 },
+  server: { port: 7344, watch: { ignored: ['build', 'dist'].map(folder => normalizePath(resolve(import.meta.dirname, folder)) + '/**') } },
   build: {
     target: 'esnext',
     sourcemap: true,

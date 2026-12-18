@@ -26,7 +26,8 @@
   const lib = server.library
 
   async function loadCards (entries: LibraryEntry[]) {
-    const missing = [...new Set(entries.map(({ mediaID }) => mediaID))].filter((id): id is number => !!id && !client.client.readQuery(IDCard, { id }, { requestPolicy: 'cache-only' })?.data?.Media)
+    // other queries cache Media without coverImage.medium, and graphcache gives back that partial Media with a null cover
+    const missing = [...new Set(entries.map(({ mediaID }) => mediaID))].filter((id): id is number => !!id && client.client.readQuery(IDCard, { id }, { requestPolicy: 'cache-only' })?.operation.context.meta?.cacheOutcome !== 'hit')
     for (let i = 0; i < missing.length; i += 50) {
       await client.client.query(IDCards, { ids: missing.slice(i, i + 50) })
     }
