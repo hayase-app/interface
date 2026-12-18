@@ -155,8 +155,10 @@
     <ControlButton onclick={refresh} class='animated-icon'>
       <Refresh />
     </ControlButton>
-    <ControlButton onclick={() => { $showSameUniverse = !$showSameUniverse }} title={$showSameUniverse ? 'Hide same universe relations' : 'Show same universe relations'} class={cn('[&_svg]:!fill-none', $showSameUniverse && '[&_svg]:!stroke-custom')}>
-      <Galaxy />
-    </ControlButton>
+    {#if $nodesStore.hasSameUniverse}
+      <ControlButton onclick={() => { $showSameUniverse = !$showSameUniverse }} title={$showSameUniverse ? 'Hide same universe relations' : 'Show same universe relations'} class={cn('[&_svg]:!fill-none', $showSameUniverse && '[&_svg]:!stroke-custom')}>
+        <Galaxy />
+      </ControlButton>
+    {/if}
   </Controls>
 </SvelteFlow>

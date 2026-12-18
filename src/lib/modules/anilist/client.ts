@@ -317,12 +317,12 @@ class AnilistClient {
       this._generateRelationsTree(store, media)
     }
 
-    return derived(store, tree => {
-      if (showSameUniverse) return tree
-
-      const { nodes, edges } = tree
+    return derived(store, ({ nodes, edges }) => {
       // same universe relations connect separate series. without them, the tree also hides the media that only they reach from the current media
       const visibleEdges = [...edges].filter(([, edge]) => edge.data?.relationType !== 'SAME_UNIVERSE')
+      const hasSameUniverse = visibleEdges.length < edges.size
+      if (showSameUniverse || !hasSameUniverse) return { nodes, edges, hasSameUniverse }
+
       const reached = new Set([media.id])
       for (const id of reached) {
         for (const [, edge] of visibleEdges) {
@@ -334,7 +334,8 @@ class AnilistClient {
       }
       return {
         nodes: new Map([...nodes].filter(([id]) => reached.has(id))),
-        edges: new Map(visibleEdges.filter(([, edge]) => (edge.data?.ids as number[]).every(id => reached.has(id))))
+        edges: new Map(visibleEdges.filter(([, edge]) => (edge.data?.ids as number[]).every(id => reached.has(id)))),
+        hasSameUniverse
       }
     })
   }
