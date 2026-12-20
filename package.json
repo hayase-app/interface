@@ -1,6 +1,6 @@
 {
 	"name": "ui",
-	"version": "6.5.75",
+	"version": "6.5.76",
 	"license": "BUSL-1.1",
 	"private": true,
 	"packageManager": "pnpm@10.28.0",
@@ -47,7 +47,7 @@
 		"typescript": "^6.0.3",
 		"typescript-eslint": "^8.72.2",
 		"vaul-svelte": "^0.3.2",
-		"vite": "^8.3.8",
+		"vite": "^8.4.4",
 		"vite-plugin-devtools-json": "^1.1.2",
 		"vite-plugin-static-copy": "^4.1.1"
 	},
@@ -76,8 +76,8 @@
 		"cobe": "github:thaunknown/cobe",
 		"date-fns": "^4.4.0",
 		"debug": "^4.4.3",
-		"doc999tor-fast-geoip": "^1.1.492",
-		"dompurify": "^3.5.1",
+		"doc999tor-fast-geoip": "^1.1.493",
+		"dompurify": "^3.5.2",
 		"events": "^3.3.0",
 		"idb-keyval": "^6.3.0",
 		"jassub": "^2.5.38",

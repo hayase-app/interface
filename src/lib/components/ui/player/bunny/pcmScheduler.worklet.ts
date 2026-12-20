@@ -11,7 +11,9 @@ const FRAME_SIZE = 1024
 const HOP = FRAME_SIZE / 2
 const TOLERANCE = 512
 const RAMP_SECONDS = 0.008
-const REPORT_EVERY = 2
+// Report about every 20 ms. Each report costs main-thread work, and the main
+// thread smooths the clock between reports.
+const REPORT_EVERY = 8
 const COMPACT_AT = 8192
 
 interface Chunk {

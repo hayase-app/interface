@@ -21,6 +21,12 @@ const SEEK_FADE_MS = 12
 const PUMP_RETRY_LIMIT = 5
 const PUMP_RETRY_DELAY_MS = 100
 const PUMP_RETRY_WINDOW_MS = 5000
+// Some devices render audio in bursts, so the worklet reports jitter by tens
+// of milliseconds. The clock runs on performance.now() and steers toward the
+// worklet time with a small speed change. Only a large error snaps the clock.
+const CLOCK_SNAP_SECONDS = 0.15
+const CLOCK_CORRECTION_SECONDS = 2
+const CLOCK_MAX_SKEW = 0.05
 
 interface WorkletMessage {
   type?: string
@@ -80,6 +86,7 @@ export default class AudioOutput extends TypedEventTarget<AudioOutputEventMap> {
   _clockMedia = 0
   _clockPerf = 0
   _clockActive = false
+  _skew = 1
   _anchorMedia = 0
   _anchorPerf = 0
 
@@ -91,7 +98,7 @@ export default class AudioOutput extends TypedEventTarget<AudioOutputEventMap> {
     if (!this._track || this.exhausted) return this._noAudioTime()
     if (!this.playing || !this._clockActive) return this._clockMedia
     const elapsed = Math.max(0, performance.now() - this._clockPerf)
-    return clamp(this._clockMedia + (elapsed / 1000) * this.rate, 0, this._duration || Infinity)
+    return clamp(this._clockMedia + (elapsed / 1000) * this.rate * this._skew, 0, this._duration || Infinity)
   }
 
   _noAudioTime () {
@@ -122,6 +129,7 @@ export default class AudioOutput extends TypedEventTarget<AudioOutputEventMap> {
     this._clockMedia = mediaTime
     this._clockPerf = now
     this._clockActive = active
+    this._skew = 1
     this._anchorMedia = mediaTime
     this._anchorPerf = now
   }
@@ -222,9 +230,12 @@ export default class AudioOutput extends TypedEventTarget<AudioOutputEventMap> {
     this._wakeWaiters()
   }
 
-  // Snap the clock on a seek or a pause. During playback, hold the clock while
-  // the worklet catches up instead of moving it backwards. A backward jump
-  // makes the video wait for frames that it has already drawn.
+  // Snap the clock on a seek or a pause. During playback, steer the clock
+  // toward the worklet time with a small speed change, so report jitter does
+  // not move the video. A large forward error snaps the clock. A large
+  // backward error, such as an underrun, holds the clock while the worklet
+  // catches up. A backward jump makes the video wait for frames that it has
+  // already drawn.
   _syncClock (mediaTime: number, active: boolean) {
     const next = clamp(mediaTime, 0, this._duration || Infinity)
     if (!this.playing || !active || !this._clockActive) {
@@ -233,15 +244,24 @@ export default class AudioOutput extends TypedEventTarget<AudioOutputEventMap> {
     }
 
     const current = this.time
-    if (next >= current) {
+    const error = next - current
+    if (error > CLOCK_SNAP_SECONDS) {
       this._setClock(next, active)
       return
     }
 
-    const hold = Math.max(0, current - next) / this.rate
+    if (error < -CLOCK_SNAP_SECONDS) {
+      this._clockMedia = current
+      this._clockPerf = performance.now() - error / this.rate * 1000
+      this._skew = 1
+      return
+    }
+
+    // A hold can leave the anchor in the future. Re-anchor at the current
+    // time, so the speed change starts from the displayed position.
     this._clockMedia = current
-    this._clockPerf = performance.now() + hold * 1000
-    this._clockActive = active
+    this._clockPerf = performance.now()
+    this._skew = 1 + clamp(error / (CLOCK_CORRECTION_SECONDS * this.rate), -CLOCK_MAX_SKEW, CLOCK_MAX_SKEW)
   }
 
   _wakeWaiters () {
