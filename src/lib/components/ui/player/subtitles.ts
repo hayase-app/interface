@@ -252,9 +252,9 @@ export default class Subtitles {
 
   async addSingleSubtitleFile (file: File, language?: string) {
     const dot = file.name.lastIndexOf('.')
-    const extension = file.name.substring(dot + 1).toLowerCase()
-    if (!subtitleExtensions.includes(extension)) return
-    const filename = file.name.slice(0, dot)
+    // extensionless names, blob: urls and unknown extensions fall through to content sniffing in convertSubText
+    const extension = dot === -1 ? '' : file.name.substring(dot + 1).toLowerCase()
+    const filename = dot === -1 ? file.name : file.name.slice(0, dot)
     // sub name could contain video name with or without extension, possibly followed by lang, or not.
     const name = (filename.includes(this.selected.name)
       ? filename.replace(this.selected.name, '')
@@ -262,7 +262,10 @@ export default class Subtitles {
     ).replace(/[,._-]/g, ' ').trim()
 
     const convert = Subtitles.convertSubText(await file.text(), extension)
-    if (!convert) return
+    if (!convert) {
+      console.warn('Unrecognized subtitle format', file.name)
+      return
+    }
     const { header, type } = convert
     // picked after the await, or files that arrive together all get the same number and overwrite each other
     // lets hope there's no more than 1000 subtitle tracks in a file
