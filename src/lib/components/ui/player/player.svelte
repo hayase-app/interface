@@ -418,6 +418,14 @@
 
   $: seekIndex = Math.max(0, Math.floor(seekPercent * safeduration / 100 / thumbnailer.interval))
 
+  let lastThumbnail: string | undefined
+
+  async function getThumbnail (index: number) {
+    const src = await thumbnailer.getThumbnail(index)
+    if (src) lastThumbnail = src
+    return src
+  }
+
   $: playbackIndex = Math.max(0, Math.floor(currentTime / thumbnailer.interval))
 
   $: if (readyState > 1 && !seekIndex && canvasSource) thumbnailer._paintThumbnail(canvasSource, playbackIndex, videoWidth, videoHeight)
@@ -867,7 +875,14 @@
     <div class='absolute size-full flex items-center justify-center top-0 pointer-events-none'>
       <DownloadStats {immersed} />
       {#if seeking}
-        {#await thumbnailer.getThumbnail(seekIndex) then src}
+        {#await getThumbnail(seekIndex)}
+          {#if lastThumbnail}
+            <img src={lastThumbnail} alt='thumbnail' class='size-full bg-background absolute top-0 right-0 object-contain brightness-[0.6]' loading='lazy' decoding='async' class:!object-cover={fitWidth} />
+            <div class='size-full absolute top-0 right-0 overflow-hidden'>
+              <div class='size-full bg-gradient-to-r from-transparent via-white/[0.06] to-transparent animate-[shine_1.6s_ease-in-out_infinite]' />
+            </div>
+          {/if}
+        {:then src}
           {#if src}
             <img {src} alt='thumbnail' class='size-full bg-background absolute top-0 right-0 object-contain' loading='lazy' decoding='async' class:!object-cover={fitWidth} />
           {/if}

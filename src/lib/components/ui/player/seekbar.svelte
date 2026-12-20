@@ -128,6 +128,14 @@
   export let thumbnailer: Thumbnailer
 
   $: seekIndex = Math.max(0, Math.floor(seekTime / thumbnailer.interval))
+
+  let lastThumbnail: string | undefined
+
+  async function getThumbnail (index: number) {
+    const src = await thumbnailer.getThumbnail(index)
+    if (src) lastThumbnail = src
+    return src
+  }
 </script>
 
 <div class='w-full flex cursor-pointer relative group/seekbar touch-none !transform-none' class:!cursor-grab={seeking}
@@ -156,11 +164,22 @@
   {#if !seeking && seek}
     <div class='absolute w-full transform-gpu flex pointer-events-none group-hover/seekbar:opacity-100 opacity-0 bottom-9' style:--tw-translate-x='clamp(70px, {clamp(seek)}%, calc(100% - 70px))'>
       <div class='-translate-x-1/2 text-sm leading-none text-nowrap flex flex-col justify-center items-center gap-1 rounded-lg bg-foreground border-primary border py-2 px-3 has-[img]:p-0 text-background shadow-lg'>
-        {#await thumbnailer.getThumbnail(seekIndex)}
-          {#if title}
-            <div class='max-w-24 text-ellipsis overflow-clip'>{title}</div>
+        {#await getThumbnail(seekIndex)}
+          {#if lastThumbnail}
+            <div class='relative overflow-hidden rounded-lg'>
+              <img src={lastThumbnail} alt='thumbnail' class='w-40 rounded-lg min-h-10 brightness-[0.6]' loading='lazy' decoding='async' />
+              <div class='absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-[shine_1.6s_ease-in-out_infinite]' />
+            </div>
+            {#if title}
+              <div class='max-w-24 text-ellipsis overflow-clip absolute top-0 bg-primary py-1 px-2 rounded-b-lg'>{title}</div>
+            {/if}
+            <div class='absolute bottom-0 bg-primary py-1 px-2 rounded-t-lg'>{toTS(seekTime)}</div>
+          {:else}
+            {#if title}
+              <div class='max-w-24 text-ellipsis overflow-clip'>{title}</div>
+            {/if}
+            <div>{toTS(seekTime)}</div>
           {/if}
-          <div>{toTS(seekTime)}</div>
         {:then src}
           {#if src}
             <img {src} alt='thumbnail' class='w-40 rounded-lg min-h-10' loading='lazy' decoding='async' />
