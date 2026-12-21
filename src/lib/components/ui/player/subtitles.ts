@@ -388,22 +388,20 @@ export default class Subtitles {
     await this.jassub.ready
     this.pgs?.destroy()
     this.pgs = null
-    if (trackNumber === -1) {
+    const track = this._tracks.value[trackNumber]
+    if (track?.meta.type === 'pgs') {
+      lastSelectedTrack = track.meta
+      this.pgs = new PGS(track.meta.url!, (this.video ?? this.canvas)!, this.video)
+      this.pgs.timeOffset = this.jassub.timeOffset
+    }
+    if (trackNumber === -1 || this.pgs) {
       await this.jassub.renderer.setTrack(defaultHeader)
       return await this.jassub.resize()
     }
 
-    const track = this._tracks.value[trackNumber]
     if (!track) return
 
     lastSelectedTrack = track.meta
-
-    if (track.meta.type === 'pgs') {
-      this.pgs = new PGS(track.meta.url!, (this.video ?? this.canvas)!, this.video)
-      this.pgs.timeOffset = this.jassub.timeOffset
-      await this.jassub.renderer.setTrack(defaultHeader)
-      return await this.jassub.resize()
-    }
 
     await this.jassub.renderer.setTrack(track.meta.header?.slice(0, -1) || defaultHeader)
     for (const { text, duration, time } of track.events.values()) await this.jassub.renderer.processChunk(text, time, duration)
