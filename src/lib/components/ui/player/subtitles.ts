@@ -264,17 +264,18 @@ export default class Subtitles {
       : filename.replace(this.selected.name.slice(0, this.selected.name.lastIndexOf('.')), '')
     ).replace(/[,._-]/g, ' ').trim()
 
-    const convert = Subtitles.convertSubText(await file.text(), extension)
+    // pgs is a bitmap format, the pgs renderer reads the file itself
+    const convert = await file.slice(0, 2).text() === 'PG' ? { type: 'pgs', url: URL.createObjectURL(file) } : Subtitles.convertSubText(await file.text(), extension)
     if (!convert) {
       console.warn('Unrecognized subtitle format', file.name)
       return
     }
-    const { header, type } = convert
+    const { header, type, url } = convert
     // picked after the await, or files that arrive together all get the same number and overwrite each other
     // lets hope there's no more than 1000 subtitle tracks in a file
     const trackNumber = 1000 + Object.keys(this._tracks.value).length
     const newtrack = this.track(trackNumber)
-    newtrack.meta = { type, header, number: trackNumber, name, language: detectCJKLanguage(header) ?? language ?? (name || 'eng'), _compressed: false, default: false, forced: false }
+    newtrack.meta = { type, header, url, number: trackNumber, name, language: (header && detectCJKLanguage(header)) ?? language ?? (name || 'eng'), _compressed: false, default: false, forced: false }
     if (this.current.value === -1) {
       await this.initSubtitleRenderer()
       await this.selectCaptions(trackNumber)
