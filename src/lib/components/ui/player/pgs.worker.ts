@@ -195,18 +195,23 @@ export default class PGSRenderer {
 
   async _load (url: string) {
     let current: DisplaySet | undefined
+    let pts = 0
     let buffer = new Uint8Array(0)
     for await (const chunk of (await fetch(url)).body!) {
       buffer = buffer.length ? concat([buffer, chunk]) : chunk
-      // every segment has a 13 byte header: PG, pts, dts, type and size
       let offset = 0
-      while (offset + 13 <= buffer.length) {
-        const end = offset + 13 + u16(buffer, offset + 11)
+      while (true) {
+        // .sup puts a PG header with the pts before every segment, the torrent client only before the first of a block
+        // no segment type is 0x50, so a P is always a header
+        const header = buffer[offset] === 0x50 ? 10 : 0
+        if (offset + header + 3 > buffer.length) break
+        const end = offset + header + 3 + u16(buffer, offset + header + 1)
         if (end > buffer.length) break
-        const data = buffer.subarray(offset + 13, end)
-        const type = buffer[offset + 10]
+        if (header) pts = u16(buffer, offset + 2) * 0x10000 + u16(buffer, offset + 4)
+        const data = buffer.subarray(offset + header + 3, end)
+        const type = buffer[offset + header]
         if (type === 0x16) {
-          current = readComposition(((buffer[offset + 2]! << 24) | (buffer[offset + 3]! << 16) | u16(buffer, offset + 4)) >>> 0, data)
+          current = readComposition(pts, data)
         } else if (current && type === 0x14) {
           readPalette(current, data)
         } else if (current && type === 0x15) {
