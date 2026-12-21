@@ -131,11 +131,7 @@ const render = () => {
 
 const add = (set: DisplaySet) => {
   const index = after(set.pts)
-  if (displaySets[index - 1]?.pts === set.pts) return
-  displaySets.splice(index, 0, set)
-  // an earlier set can carry the palette or objects of the one on screen
-  shown = undefined
-  render()
+  if (displaySets[index - 1]?.pts !== set.pts) displaySets.splice(index, 0, set)
 }
 
 const readComposition = (pts: number, data: Uint8Array): DisplaySet => {
@@ -206,6 +202,9 @@ const load = async (url: string) => {
       offset = end
     }
     buffer = buffer.subarray(offset)
+    // an earlier set can carry the palette or objects of the one on screen
+    shown = undefined
+    render()
   }
 }
 
