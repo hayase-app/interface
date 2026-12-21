@@ -106,7 +106,14 @@ export default async function connect (key: string, domain: string) {
         return { ...file, url: new URL(`/attachments/${session}${pathname}`, domain).toString() }
       })
     },
-    tracks: torrent.attachments.tracks,
+    tracks: async (hash, id) => {
+      const tracks = await torrent.attachments.tracks(hash, id)
+      return tracks.map(track => {
+        if (!track.url) return track
+        const { pathname } = new URL(track.url)
+        return { ...track, url: new URL(`/attachments/${session}${pathname}`, domain).toString() }
+      })
+    },
     subtitles: (hash, id, cb) => torrent.attachments.subtitle(hash, id, proxy(cb)),
     errors: cb => torrent.errors(proxy(cb)),
     chapters: torrent.attachments.chapters,

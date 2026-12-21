@@ -5,6 +5,8 @@ import workerUrl from 'jassub/dist/worker/worker.js?worker&url'
 import { writable } from 'simple-store-svelte'
 import { get } from 'svelte/store'
 
+import PGS from './pgs'
+
 import type { ResolvedFile } from './resolver'
 import type { MediaInfo } from './util'
 import type { ASSStyle } from 'jassub/dist/worker/util'
@@ -96,6 +98,7 @@ export default class Subtitles {
   selected: ResolvedFile
   fonts: string[]
   jassub: JASSUB | null = null
+  pgs: PGS | null = null
   current = writable<number | string>(-1)
   set = get(settings)
 
@@ -383,6 +386,8 @@ export default class Subtitles {
     if (!this.jassub) return
 
     await this.jassub.ready
+    this.pgs?.destroy()
+    this.pgs = null
     if (trackNumber === -1) {
       await this.jassub.renderer.setTrack(defaultHeader)
       return await this.jassub.resize()
@@ -392,6 +397,13 @@ export default class Subtitles {
     if (!track) return
 
     lastSelectedTrack = track.meta
+
+    if (track.meta.type === 'pgs') {
+      this.pgs = new PGS(track.meta.url!, (this.video ?? this.canvas)!, this.video)
+      this.pgs.timeOffset = this.jassub.timeOffset
+      await this.jassub.renderer.setTrack(defaultHeader)
+      return await this.jassub.resize()
+    }
 
     await this.jassub.renderer.setTrack(track.meta.header?.slice(0, -1) || defaultHeader)
     for (const { text, duration, time } of track.events.values()) await this.jassub.renderer.processChunk(text, time, duration)
@@ -407,6 +419,7 @@ export default class Subtitles {
 
   destroy () {
     this.jassub?.destroy()
+    this.pgs?.destroy()
     for (const { events } of Object.values(this._tracks.value)) {
       events.clear()
     }

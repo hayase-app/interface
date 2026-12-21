@@ -77,6 +77,7 @@ export default class PictureInPicture {
     const renderFrame = () => {
       context.drawImage(this.deband?.canvas ?? this.video!, 0, 0)
       if (canvas.width && canvas.height && this.subtitles?.jassub?._canvas) context.drawImage(this.subtitles.jassub._canvas, 0, 0, canvas.width, canvas.height)
+      this.subtitles?.pgs?.drawTo(context, canvas.width, canvas.height)
       loop = this.video!.requestVideoFrameCallback(renderFrame)
     }
     ctrl.signal.addEventListener('abort', () => {

@@ -58,6 +58,7 @@ export async function screenshot (video: CanvasImageSource, videoWidth: number, 
     context.drawImage(subtitles.jassub._canvas, 0, 0, canvas.width, canvas.height)
     subtitles.jassub.resize(true)
   }
+  subtitles?.pgs?.drawTo(context, canvas.width, canvas.height)
   const blob = await new Promise<Blob>(resolve => canvas.toBlob(b => resolve(b!), 'image/png', 1))
   canvas.remove()
   function download () {

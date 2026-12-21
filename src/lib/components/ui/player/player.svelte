@@ -161,6 +161,7 @@
   }
 
   $: if (subtitles?.jassub) subtitles.jassub.timeOffset = Number(subtitleDelay)
+  $: if (subtitles?.pgs) subtitles.pgs.timeOffset = Number(subtitleDelay)
 
   $: $isPlaying = !paused
 
@@ -1049,7 +1050,7 @@
     object-fit: cover !important;
   }
 
-  .seeking :global(.deband-canvas), .pip :global(.deband-canvas), .seeking :global(.JASSUB) {
+  .seeking :global(.deband-canvas), .pip :global(.deband-canvas), .seeking :global(.JASSUB), .seeking :global(.PGS) {
     display: none;
   }
 

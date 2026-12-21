@@ -132,6 +132,7 @@
       if (!subtitles) return
       await subtitles.jassub?.ready
       subtitles.jassub?.manualRender(meta)
+      subtitles.pgs?.render(meta.mediaTime)
       engine.video.requestVideoFrameCallback(loop)
     }
     engine.video.requestVideoFrameCallback(loop)
