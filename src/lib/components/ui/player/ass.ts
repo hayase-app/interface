@@ -124,6 +124,7 @@ export default class ASS extends JASSUB implements Renderer {
     this.style = style
     await this.ready
     if (this._destroyed) return
+    // sent together, or the font of a track selected in between gets overwritten
     if (style === 'none') {
       await Promise.all([this.renderer.disableStyleOverride(), this.renderer.setDefaultFont('roboto medium')])
       return

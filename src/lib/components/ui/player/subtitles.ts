@@ -57,7 +57,6 @@ export default class Subtitles {
   delay = 0
   frame?: Frame
   current = writable<number | string>(-1)
-  selectedTrack: number | string = -1
   set = get(settings)
 
   _tracks = writable<Record<number | string, Track>>({})
@@ -67,10 +66,6 @@ export default class Subtitles {
     this.canvas = canvas
     this.selected = mediaInfo.file
     this.fonts = [...otherFiles.filter(file => fontRx.test(file.name)).map(file => file.url)]
-
-    this.current.subscribe(value => {
-      this.selectCaptions(value)
-    })
 
     const subFiles = otherFiles.filter(({ name }) => subRx.test(name))
 
@@ -267,8 +262,7 @@ export default class Subtitles {
   }
 
   async selectCaptions (trackNumber: number | string) {
-    if (this.selectedTrack === trackNumber) return
-    this.selectedTrack = trackNumber
+    if (this.current.value === trackNumber) return
     this.current.value = trackNumber
 
     const track = this._tracks.value[trackNumber]
