@@ -160,9 +160,7 @@
     })
   }
 
-  $: if (subtitles) subtitles.timeOffset = Number(subtitleDelay)
-  $: if (subtitles?.jassub) subtitles.jassub.timeOffset = Number(subtitleDelay)
-  $: if (subtitles?.pgs) subtitles.pgs.timeOffset = Number(subtitleDelay)
+  $: subtitles?.setDelay(Number(subtitleDelay))
 
   $: $isPlaying = !paused
 

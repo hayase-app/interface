@@ -4,10 +4,11 @@ import { wrap } from 'abslink/w3c'
 import Worker from './pgs.worker?worker'
 
 import type PGSRenderer from './pgs.worker'
+import type { Frame, Renderer } from './subtitles'
 import type { Remote } from 'abslink'
 
 // parsing and drawing happen in a worker, this only sends the time of each frame
-export default class PGS {
+export default class PGS implements Renderer {
   canvas = document.createElement('canvas')
   worker = new Worker({ name: 'pgs' })
   ready: Promise<void>
@@ -21,7 +22,7 @@ export default class PGS {
   destroyed = false
   video?: HTMLVideoElement
 
-  constructor (url: string, anchor: HTMLElement, video?: HTMLVideoElement) {
+  constructor (anchor: HTMLElement, url: string, video?: HTMLVideoElement) {
     this.video = video
     this.canvas.className = 'PGS size-full object-contain pointer-events-none absolute inset-0'
     anchor.after(this.canvas)
@@ -31,16 +32,16 @@ export default class PGS {
       this.renderer = renderer as Remote<PGSRenderer>
     })
     if (video) {
-      const loop = (_now: number, { mediaTime }: VideoFrameCallbackMetadata) => {
+      const loop = (_now: number, frame: Frame) => {
         if (this.destroyed) return
-        this.render(mediaTime)
+        this.render(frame)
         video.requestVideoFrameCallback(loop)
       }
       video.requestVideoFrameCallback(loop)
     }
   }
 
-  async render (time: number) {
+  async render ({ mediaTime: time }: Frame) {
     // a line that started before the last seek can be stale, the sets after it were never parsed
     // the video element keeps its played ranges, the bunny player has none, so a jump in time counts as a seek there
     let since = time

@@ -1,78 +1,17 @@
-import JASSUB from 'jassub'
-import modernWasmUrl from 'jassub/dist/wasm/jassub-worker-modern.wasm?url'
-import wasmUrl from 'jassub/dist/wasm/jassub-worker.wasm?url'
-import workerUrl from 'jassub/dist/worker/worker.js?worker&url'
 import { writable } from 'simple-store-svelte'
 import { get } from 'svelte/store'
 
+import ASS, { defaultHeader } from './ass'
 import PGS from './pgs'
 
 import type { ResolvedFile } from './resolver'
 import type { MediaInfo } from './util'
-import type { ASSStyle } from 'jassub/dist/worker/util'
 import type { SubtitleTrack, TorrentFile } from 'native'
 
 import { extensions } from '#lib/modules/extensions'
 import native from '#lib/modules/native'
-import { type defaults, settings } from '#lib/modules/settings'
+import { settings } from '#lib/modules/settings'
 import { fontRx, subRx, subtitleExtensions, toTS } from '#lib/utils'
-
-const defaultHeader = `[Script Info]
-Title: English (US)
-ScriptType: v4.00+
-WrapStyle: 0
-PlayResX: 1920
-PlayResY: 1080
-ScaledBorderAndShadow: yes
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default, Roboto Medium,52,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2.6,0,2,20,20,46,1
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-
-`
-
-const STYLE_OVERRIDES: Record<typeof defaults.subtitleStyle, Pick<ASSStyle, 'FontName' |'Spacing' | 'ScaleX'>> = {
-  none: {
-    FontName: 'Roboto Medium',
-    Spacing: 0,
-    ScaleX: 1
-  },
-  gandhisans: {
-    FontName: 'Gandhi Sans',
-    Spacing: 0.2,
-    ScaleX: 0.98
-  },
-  notosans: {
-    FontName: 'Noto Sans',
-    Spacing: 0,
-    ScaleX: 0.99
-  },
-  roboto: {
-    FontName: 'Roboto Medium',
-    Spacing: 0,
-    ScaleX: 1
-  }
-}
-
-const AVAILABLE_FONTS = {
-  'Roboto Medium': '/Roboto.woff2',
-  'Gandhi Sans': '/GandhiSans-Bold.woff2',
-  'Noto Sans': '/NotoSans-Bold.woff2',
-  'Noto Sans JP Bold': '/NotoSansJP.woff2',
-  'Noto Sans KR Bold': '/NotoSansKR.woff2',
-  'Noto Sans HK': '/NotoSansHK.woff2'
-}
-
-const LANGUAGE_OVERRIDES: Record<string, string> = {
-  jpn: 'Noto Sans JP Bold',
-  kor: 'Noto Sans KR Bold',
-  chi: 'Noto Sans HK',
-  ja: 'Noto Sans JP Bold',
-  ko: 'Noto Sans KR Bold',
-  zh: 'Noto Sans HK'
-}
 
 function detectCJKLanguage (str: string) {
   const japaneseRegex = /[\u3040-\u309f\u30a0-\u30ff]/
@@ -90,6 +29,20 @@ function detectCJKLanguage (str: string) {
   return null
 }
 
+export interface SubtitleEvent { text: string, time: number, duration: number }
+export interface Track { events: Map<string, SubtitleEvent>, meta: SubtitleTrack }
+export type Frame = Pick<VideoFrameCallbackMetadata, 'mediaTime' | 'width' | 'height' | 'expectedDisplayTime'>
+
+// what the players use, so they never need to know the subtitle format
+export interface Renderer {
+  timeOffset: number
+  render: (frame: Frame) => Promise<void>
+  drawTo: (context: CanvasRenderingContext2D, width: number, height: number) => void
+  // only for formats that are not a fixed size
+  resize?: (forceRepaint?: boolean, width?: number, height?: number) => Promise<void>
+  destroy: () => Promise<void>
+}
+
 let lastSelectedTrack: SubtitleTrack | undefined
 
 export default class Subtitles {
@@ -97,16 +50,13 @@ export default class Subtitles {
   canvas?: HTMLCanvasElement
   selected: ResolvedFile
   fonts: string[]
-  jassub: JASSUB | null = null
-  pgs: PGS | null = null
-  // the player sets the delay here too, so a renderer made later starts with it
-  timeOffset = 0
-  // last frame of the bunny player, which has no video element to ask
-  frame?: VideoFrameCallbackMetadata
+  renderer?: Renderer
+  delay = 0
+  frame?: Frame
   current = writable<number | string>(-1)
   set = get(settings)
 
-  _tracks = writable<Record<number | string, { events: Map<string, { text: string, time: number, duration: number }>, meta: SubtitleTrack }>>({})
+  _tracks = writable<Record<number | string, Track>>({})
 
   constructor (video: HTMLVideoElement | undefined, otherFiles: TorrentFile[], mediaInfo: MediaInfo, canvas?: HTMLCanvasElement) {
     this.video = video
@@ -116,11 +66,6 @@ export default class Subtitles {
 
     this.current.subscribe(value => {
       this.selectCaptions(value)
-    })
-
-    settings.subscribe(set => {
-      this.set = set
-      this._applyStyleOverride(set.subtitleStyle)
     })
 
     const subFiles = otherFiles.filter(({ name }) => subRx.test(name))
@@ -161,12 +106,12 @@ export default class Subtitles {
       const tracks = Object.entries(this._tracks.value)
 
       if (!tracks.length) return
-      if (tracks.length === 1) return await this.selectCaptions(tracks[0]![0])
+      if (tracks.length === 1) return this.selectCaptions(tracks[0]![0])
 
       const audioLanguage = this.set.audioLanguage
 
-      const selectDesired = async (filteredTracks: typeof tracks) => {
-        if (filteredTracks.length === 1) return await this.selectCaptions(filteredTracks[0]![0])
+      const selectDesired = (filteredTracks: typeof tracks) => {
+        if (filteredTracks.length === 1) return this.selectCaptions(filteredTracks[0]![0])
 
         const [desired] =
           // forced for the curent audio lang
@@ -181,31 +126,31 @@ export default class Subtitles {
           filteredTracks.find(([_, { meta }]) => meta.default) ??
           filteredTracks[0]!
 
-        return await this.selectCaptions(desired)
+        return this.selectCaptions(desired)
       }
 
       const matchesLast = lastSelectedTrack && tracks.filter(([_, { meta }]) => meta.language === lastSelectedTrack!.language && meta.name === lastSelectedTrack!.name)
 
       if (matchesLast?.length) {
-        if (matchesLast.length === 1) return await this.selectCaptions(matchesLast[0]![0])
+        if (matchesLast.length === 1) return this.selectCaptions(matchesLast[0]![0])
 
         const matchesLastNumber = matchesLast.find(([_, { meta }]) => meta.number === lastSelectedTrack!.number)
-        if (matchesLastNumber) return await this.selectCaptions(matchesLastNumber[0])
+        if (matchesLastNumber) return this.selectCaptions(matchesLastNumber[0])
 
-        return await selectDesired(matchesLast)
+        return selectDesired(matchesLast)
       }
 
       const wantedLanguages = tracks.filter(([_, { meta }]) => (meta.language ?? 'eng') === this.set.subtitleLanguage)
       if (wantedLanguages.length) {
-        return await selectDesired(wantedLanguages)
+        return selectDesired(wantedLanguages)
       }
 
       const englishFallback = tracks.filter(([_, { meta }]) => (meta.language ?? 'eng') === 'eng')
       if (englishFallback.length) {
-        return await selectDesired(englishFallback)
+        return selectDesired(englishFallback)
       }
 
-      await this.selectCaptions(tracks[0]![0])
+      this.selectCaptions(tracks[0]![0])
     }).catch(console.error)
 
     native.subtitles(this.selected.hash, this.selected.id, async (subtitle, trackNumber) => {
@@ -215,22 +160,14 @@ export default class Subtitles {
       if (events.has(key)) return
       const event = this.constructSub(subtitle, meta.type !== 'ass', events.size)
       events.set(key, event)
-      if (Number(this.current.value) === trackNumber) {
-        const { jassub } = this
-        await jassub?.ready
-        if (jassub?._destroyed) return
-        jassub?.renderer.processChunk(event.text, event.time, event.duration)
-      }
+      if (Number(this.current.value) === trackNumber && this.renderer instanceof ASS) await this.renderer.addEvent(event)
     }).catch(console.error)
 
     native.attachments(this.selected.hash, this.selected.id).then(async attachments => {
       const filtered = attachments.filter(attachment => (fontRx.test(attachment.filename) || attachment.mimetype.toLowerCase().includes('font')) && !this.fonts.includes(attachment.url))
       const urls = filtered.map(a => a.url)
       this.fonts.push(...urls)
-      const { jassub } = this
-      await jassub?.ready
-      if (jassub?._destroyed) return
-      await jassub?.renderer.addFonts(urls)
+      if (this.renderer instanceof ASS) await this.renderer.addFonts(urls)
     }).catch(console.error)
   }
 
@@ -282,78 +219,7 @@ export default class Subtitles {
     const trackNumber = 1000 + Object.keys(this._tracks.value).length
     const newtrack = this.track(trackNumber)
     newtrack.meta = { type, header, url, number: trackNumber, name, language: (header && detectCJKLanguage(header)) ?? language ?? (name || 'eng'), _compressed: false, default: false, forced: false }
-    if (this.current.value === -1) await this.selectCaptions(trackNumber)
-  }
-
-  async initSubtitleRenderer () {
-    if (this.jassub) return
-
-    // a canvas can only be handed to one jassub, and jassub makes its own when there is a video
-    let canvas: HTMLCanvasElement | undefined
-    if (!this.video) {
-      canvas = document.createElement('canvas')
-      canvas.className = 'size-full object-contain pointer-events-none absolute inset-0'
-      this.canvas!.after(canvas)
-    }
-
-    const jassub = this.jassub = new JASSUB({
-      video: this.video,
-      canvas: canvas!,
-      timeOffset: this.timeOffset,
-      subContent: defaultHeader,
-      fonts: this.fonts,
-      maxRenderHeight: parseInt(this.set.subtitleRenderHeight) || 0,
-      defaultFont: STYLE_OVERRIDES[this.set.subtitleStyle].FontName,
-      queryFonts: 'localandremote',
-      workerUrl,
-      modernWasmUrl,
-      wasmUrl,
-      availableFonts: AVAILABLE_FONTS
-    })
-
-    await jassub.ready
-    if (jassub._destroyed) return
-
-    await this._applyStyleOverride(this.set.subtitleStyle)
-  }
-
-  lastSubtitleStyle: typeof defaults.subtitleStyle | undefined = undefined
-  async _applyStyleOverride (subtitleStyle: typeof defaults.subtitleStyle) {
-    if (this.lastSubtitleStyle === subtitleStyle) return
-    if (this.jassub) this.lastSubtitleStyle = subtitleStyle
-    if (subtitleStyle !== 'none') {
-      const overrideStyle: ASSStyle = {
-        Name: 'DialogueStyleOverride',
-        FontSize: 72,
-        PrimaryColour: 0xFFFFFF00,
-        SecondaryColour: 0xFF000000,
-        OutlineColour: 0,
-        BackColour: 0,
-        Bold: 1,
-        Italic: 0,
-        Underline: 0,
-        StrikeOut: 0,
-        ScaleY: 1,
-        Angle: 0,
-        BorderStyle: 1,
-        Outline: 4,
-        Shadow: 0,
-        Alignment: 2,
-        MarginL: 135,
-        MarginR: 135,
-        MarginV: 50,
-        Encoding: 1,
-        treat_fontname_as_pattern: 0,
-        Blur: 0,
-        Justify: 0,
-        ...STYLE_OVERRIDES[subtitleStyle]
-      }
-      await this.jassub?.renderer.styleOverride(overrideStyle)
-      await this.jassub?.renderer.setDefaultFont(overrideStyle.FontName)
-    } else {
-      await this.jassub?.renderer.disableStyleOverride()
-      await this.jassub?.renderer.setDefaultFont('roboto medium')
-    }
+    if (this.current.value === -1) this.selectCaptions(trackNumber)
   }
 
   track (trackNumber: number | string) {
@@ -394,53 +260,41 @@ export default class Subtitles {
     return { ...subtitle, text: `${subtitleIndex},0,Default,,0,0,0,,${text}` }
   }
 
-  async selectCaptions (trackNumber: number | string) {
+  selectCaptions (trackNumber: number | string) {
     // the subscription of current calls this again
     if (this.current.value !== trackNumber) return this.current.set(trackNumber)
 
     const track = this._tracks.value[trackNumber]
-    this.pgs?.destroy()
-    this.pgs = null
+    const isText = track && track.meta.type !== 'pgs'
 
-    // jassub uses a lot of resources, so it only exists for text tracks
-    if (!track || track.meta.type === 'pgs') {
-      this.jassub?.destroy()
-      this.jassub = null
-      this.lastSubtitleStyle = undefined
+    // jassub is slow to start, so text tracks share one
+    if (!isText || !(this.renderer instanceof ASS)) {
+      this.renderer?.destroy()
+      this.renderer = undefined
     }
-
     if (!track) return
 
     lastSelectedTrack = track.meta
 
-    if (track.meta.type === 'pgs') {
-      this.pgs = new PGS(track.meta.url!, (this.video ?? this.canvas)!, this.video)
-      this.pgs.timeOffset = this.timeOffset
-      return
-    }
+    const anchor = (this.video ?? this.canvas)!
+    this.renderer ??= isText ? new ASS(anchor, this.fonts, this.video, this.frame) : new PGS(anchor, track.meta.url!, this.video)
+    this.renderer.timeOffset = this.delay
+    if (this.renderer instanceof ASS) this.renderer.select(track)
+  }
 
-    await this.initSubtitleRenderer()
-    const { jassub, video } = this
-    await jassub?.ready
-    if (!jassub || jassub._destroyed || this.current.value !== trackNumber) return
+  setDelay (delay: number) {
+    this.delay = delay
+    if (this.renderer) this.renderer.timeOffset = delay
+  }
 
-    await jassub.renderer.setTrack(track.meta.header?.slice(0, -1) || defaultHeader)
-    for (const { text, duration, time } of track.events.values()) await jassub.renderer.processChunk(text, time, duration)
-    const lang = track.meta.language
-    if (LANGUAGE_OVERRIDES[lang]) {
-      const name = LANGUAGE_OVERRIDES[lang]
-      await jassub.renderer.setDefaultFont(name)
-    } else {
-      await jassub.renderer.setDefaultFont('roboto medium')
-    }
-    // jassub only draws on new frames, and none come while paused
-    const frame = video ? { mediaTime: video.currentTime, width: video.videoWidth, height: video.videoHeight, expectedDisplayTime: 0 } : this.frame
-    if (frame) await jassub.manualRender(frame, true)
+  // for the bunny player, renderers follow a video element on their own
+  async render (frame: Frame) {
+    this.frame = frame
+    await this.renderer?.render(frame)
   }
 
   destroy () {
-    this.jassub?.destroy()
-    this.pgs?.destroy()
+    this.renderer?.destroy()
     for (const { events } of Object.values(this._tracks.value)) {
       events.clear()
     }

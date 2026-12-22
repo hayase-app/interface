@@ -130,11 +130,7 @@
 
     const loop = async (_now: number, meta: VideoFrameCallbackMetadata) => {
       if (!subtitles) return
-      subtitles.frame = meta
-      const { jassub, pgs } = subtitles
-      await jassub?.ready
-      if (!jassub?._destroyed) jassub?.manualRender(meta)
-      pgs?.render(meta.mediaTime)
+      await subtitles.render(meta)
       engine.video.requestVideoFrameCallback(loop)
     }
     engine.video.requestVideoFrameCallback(loop)

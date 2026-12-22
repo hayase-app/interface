@@ -52,7 +52,7 @@ export default class PictureInPicture {
   async _on () {
     if (this.element.value) return
     if (!this.video) return
-    if (!Object.keys(this.subtitles?._tracks.value ?? {}).length) {
+    if (!this.subtitles?.renderer) {
       if (!this.deband) {
         return await this.video.requestPictureInPicture()
       }
@@ -73,15 +73,14 @@ export default class PictureInPicture {
     let loop: number
     canvas.width = this.video.videoWidth
     canvas.height = this.video.videoHeight
-    this.subtitles?.jassub?.resize(false, this.video.videoWidth, this.video.videoHeight)
+    this.subtitles.renderer.resize?.(false, this.video.videoWidth, this.video.videoHeight)
     const renderFrame = () => {
       context.drawImage(this.deband?.canvas ?? this.video!, 0, 0)
-      if (canvas.width && canvas.height && this.subtitles?.jassub?._canvas) context.drawImage(this.subtitles.jassub._canvas, 0, 0, canvas.width, canvas.height)
-      this.subtitles?.pgs?.drawTo(context, canvas.width, canvas.height)
+      this.subtitles?.renderer?.drawTo(context, canvas.width, canvas.height)
       loop = this.video!.requestVideoFrameCallback(renderFrame)
     }
     ctrl.signal.addEventListener('abort', () => {
-      this.subtitles?.jassub?.resize()
+      this.subtitles?.renderer?.resize?.()
       this.video!.cancelVideoFrameCallback(loop)
       canvas.remove()
       video.remove()
@@ -100,7 +99,7 @@ export default class PictureInPicture {
         const { width, height } = window
         if (isNaN(width) || isNaN(height)) return
         if (!isFinite(width) || !isFinite(height)) return
-        this.subtitles?.jassub?.resize(false, width, height)
+        this.subtitles?.renderer?.resize?.(false, width, height)
       }, ctrl)
     } catch (err) {
       const e = err as Error
