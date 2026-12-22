@@ -1,76 +1,16 @@
-import JASSUB from 'jassub'
-import modernWasmUrl from 'jassub/dist/wasm/jassub-worker-modern.wasm?url'
-import wasmUrl from 'jassub/dist/wasm/jassub-worker.wasm?url'
-import workerUrl from 'jassub/dist/worker/worker.js?worker&url'
 import { writable } from 'simple-store-svelte'
 import { get } from 'svelte/store'
 
-import type { ResolvedFile } from './resolver'
+import ASS, { defaultHeader } from './ass'
+import PGS from './pgs'
+
 import type { MediaInfo } from './util'
-import type { ASSStyle } from 'jassub/dist/worker/util'
 import type { SubtitleTrack, TorrentFile } from 'native'
 
 import { extensions } from '#lib/modules/extensions'
 import native from '#lib/modules/native'
-import { type defaults, settings } from '#lib/modules/settings'
+import { settings } from '#lib/modules/settings'
 import { fontRx, subRx, subtitleExtensions, toTS } from '#lib/utils'
-
-const defaultHeader = `[Script Info]
-Title: English (US)
-ScriptType: v4.00+
-WrapStyle: 0
-PlayResX: 1920
-PlayResY: 1080
-ScaledBorderAndShadow: yes
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default, Roboto Medium,52,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2.6,0,2,20,20,46,1
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-
-`
-
-const STYLE_OVERRIDES: Record<typeof defaults.subtitleStyle, Pick<ASSStyle, 'FontName' |'Spacing' | 'ScaleX'>> = {
-  none: {
-    FontName: 'Roboto Medium',
-    Spacing: 0,
-    ScaleX: 1
-  },
-  gandhisans: {
-    FontName: 'Gandhi Sans',
-    Spacing: 0.2,
-    ScaleX: 0.98
-  },
-  notosans: {
-    FontName: 'Noto Sans',
-    Spacing: 0,
-    ScaleX: 0.99
-  },
-  roboto: {
-    FontName: 'Roboto Medium',
-    Spacing: 0,
-    ScaleX: 1
-  }
-}
-
-const AVAILABLE_FONTS = {
-  'Roboto Medium': '/Roboto.woff2',
-  'Gandhi Sans': '/GandhiSans-Bold.woff2',
-  'Noto Sans': '/NotoSans-Bold.woff2',
-  'Noto Sans JP Bold': '/NotoSansJP.woff2',
-  'Noto Sans KR Bold': '/NotoSansKR.woff2',
-  'Noto Sans HK': '/NotoSansHK.woff2'
-}
-
-const LANGUAGE_OVERRIDES: Record<string, string> = {
-  jpn: 'Noto Sans JP Bold',
-  kor: 'Noto Sans KR Bold',
-  chi: 'Noto Sans HK',
-  ja: 'Noto Sans JP Bold',
-  ko: 'Noto Sans KR Bold',
-  zh: 'Noto Sans HK'
-}
 
 function detectCJKLanguage (str: string) {
   const japaneseRegex = /[\u3040-\u309f\u30a0-\u30ff]/
@@ -88,32 +28,43 @@ function detectCJKLanguage (str: string) {
   return null
 }
 
+export interface SubtitleEvent { text: string, time: number, duration: number }
+export interface Track { events: Map<string, SubtitleEvent>, meta: SubtitleTrack, file?: File }
+export type Frame = Pick<VideoFrameCallbackMetadata, 'mediaTime' | 'width' | 'height' | 'expectedDisplayTime'>
+
+export interface Renderer {
+  timeOffset: number
+  render: (frame: Frame) => Promise<void>
+  drawTo: (context: CanvasRenderingContext2D, width: number, height: number) => void
+  // a pgs renderer loads its own data and is a fixed size, so it has none of these
+  select?: (track: Track) => Promise<void>
+  addEvent?: (event: SubtitleEvent) => Promise<void>
+  addFonts?: (urls: string[]) => Promise<void>
+  resize?: (forceRepaint?: boolean, width?: number, height?: number) => Promise<void>
+  destroy: () => Promise<void>
+}
+
 let lastSelectedTrack: SubtitleTrack | undefined
 
 export default class Subtitles {
-  video?: HTMLVideoElement
-  canvas?: HTMLCanvasElement
-  selected: ResolvedFile
-  fonts: string[]
-  jassub: JASSUB | null = null
+  video
+  canvas
+  selected
+  fonts
+  renderer?: Renderer
+  delay = 0
+  frame?: Frame
+  destroyed = false
   current = writable<number | string>(-1)
   set = get(settings)
 
-  _tracks = writable<Record<number | string, { events: Map<string, { text: string, time: number, duration: number }>, meta: SubtitleTrack }>>({})
+  _tracks = writable<Record<number | string, Track>>({})
 
   constructor (video: HTMLVideoElement | undefined, otherFiles: TorrentFile[], mediaInfo: MediaInfo, canvas?: HTMLCanvasElement) {
     this.video = video
     this.canvas = canvas
     this.selected = mediaInfo.file
     this.fonts = [...otherFiles.filter(file => fontRx.test(file.name)).map(file => file.url)]
-
-    this.current.subscribe(value => {
-      this.selectCaptions(value)
-    })
-
-    settings.subscribe(set => {
-      this._applyStyleOverride(set.subtitleStyle)
-    })
 
     const subFiles = otherFiles.filter(({ name }) => subRx.test(name))
 
@@ -147,7 +98,6 @@ export default class Subtitles {
         track.header ??= defaultHeader
         newtrack.meta = track
       }
-      await this.initSubtitleRenderer()
 
       if (!this.set.subtitleLanguage) return // if lang set to none dont autoselect
 
@@ -208,20 +158,14 @@ export default class Subtitles {
       if (events.has(key)) return
       const event = this.constructSub(subtitle, meta.type !== 'ass', events.size)
       events.set(key, event)
-      if (Number(this.current.value) === trackNumber) {
-        await this.jassub?.ready
-        if (this.jassub?._destroyed) return
-        this.jassub?.renderer.processChunk(event.text, event.time, event.duration)
-      }
+      if (Number(this.current.value) === trackNumber) await this.renderer?.addEvent?.(event)
     }).catch(console.error)
 
     native.attachments(this.selected.hash, this.selected.id).then(async attachments => {
       const filtered = attachments.filter(attachment => (fontRx.test(attachment.filename) || attachment.mimetype.toLowerCase().includes('font')) && !this.fonts.includes(attachment.url))
       const urls = filtered.map(a => a.url)
       this.fonts.push(...urls)
-      await this.jassub?.ready
-      if (this.jassub?._destroyed) return
-      await this.jassub?.renderer.addFonts(urls)
+      await this.renderer?.addFonts?.(urls)
     }).catch(console.error)
   }
 
@@ -261,7 +205,8 @@ export default class Subtitles {
       : filename.replace(this.selected.name.slice(0, this.selected.name.lastIndexOf('.')), '')
     ).replace(/[,._-]/g, ' ').trim()
 
-    const convert = Subtitles.convertSubText(await file.text(), extension)
+    const isPGS = subtitleExtensions.includes(extension) ? ['sup', 'pgs'].includes(extension) : await file.slice(0, 2).text() === 'PG'
+    const convert = isPGS ? { type: 'pgs', header: undefined } : Subtitles.convertSubText(await file.text(), extension)
     if (!convert) {
       console.warn('Unrecognized subtitle format', file.name)
       return
@@ -271,72 +216,9 @@ export default class Subtitles {
     // lets hope there's no more than 1000 subtitle tracks in a file
     const trackNumber = 1000 + Object.keys(this._tracks.value).length
     const newtrack = this.track(trackNumber)
-    newtrack.meta = { type, header, number: trackNumber, name, language: detectCJKLanguage(header) ?? language ?? (name || 'eng'), _compressed: false, default: false, forced: false }
-    if (this.current.value === -1) {
-      await this.initSubtitleRenderer()
-      await this.selectCaptions(trackNumber)
-    }
-  }
-
-  async initSubtitleRenderer () {
-    if (this.jassub) return
-
-    this.jassub = new JASSUB({
-      video: this.video,
-      canvas: this.canvas!,
-      subContent: defaultHeader,
-      fonts: this.fonts,
-      maxRenderHeight: parseInt(this.set.subtitleRenderHeight) || 0,
-      defaultFont: STYLE_OVERRIDES[this.set.subtitleStyle].FontName,
-      queryFonts: 'localandremote',
-      workerUrl,
-      modernWasmUrl,
-      wasmUrl,
-      availableFonts: AVAILABLE_FONTS
-    })
-
-    await this.jassub.ready
-
-    await this._applyStyleOverride(this.set.subtitleStyle)
-  }
-
-  lastSubtitleStyle: typeof defaults.subtitleStyle | undefined = undefined
-  async _applyStyleOverride (subtitleStyle: typeof defaults.subtitleStyle) {
-    if (this.lastSubtitleStyle === subtitleStyle) return
-    if (this.jassub) this.lastSubtitleStyle = subtitleStyle
-    if (subtitleStyle !== 'none') {
-      const overrideStyle: ASSStyle = {
-        Name: 'DialogueStyleOverride',
-        FontSize: 72,
-        PrimaryColour: 0xFFFFFF00,
-        SecondaryColour: 0xFF000000,
-        OutlineColour: 0,
-        BackColour: 0,
-        Bold: 1,
-        Italic: 0,
-        Underline: 0,
-        StrikeOut: 0,
-        ScaleY: 1,
-        Angle: 0,
-        BorderStyle: 1,
-        Outline: 4,
-        Shadow: 0,
-        Alignment: 2,
-        MarginL: 135,
-        MarginR: 135,
-        MarginV: 50,
-        Encoding: 1,
-        treat_fontname_as_pattern: 0,
-        Blur: 0,
-        Justify: 0,
-        ...STYLE_OVERRIDES[subtitleStyle]
-      }
-      await this.jassub?.renderer.styleOverride(overrideStyle)
-      await this.jassub?.renderer.setDefaultFont(overrideStyle.FontName)
-    } else {
-      await this.jassub?.renderer.disableStyleOverride()
-      await this.jassub?.renderer.setDefaultFont('roboto medium')
-    }
+    if (isPGS) newtrack.file = file
+    newtrack.meta = { type, header, number: trackNumber, name, language: (header && detectCJKLanguage(header)) ?? language ?? (name || 'eng'), _compressed: false, default: false, forced: false }
+    if (this.current.value === -1) await this.selectCaptions(trackNumber)
   }
 
   track (trackNumber: number | string) {
@@ -378,35 +260,42 @@ export default class Subtitles {
   }
 
   async selectCaptions (trackNumber: number | string) {
+    // tracks and files can finish loading after the player closes
+    if (this.destroyed || this.current.value === trackNumber) return
     this.current.value = trackNumber
 
-    if (!this.jassub) return
-
-    await this.jassub.ready
-    if (trackNumber === -1) {
-      await this.jassub.renderer.setTrack(defaultHeader)
-      return await this.jassub.resize()
-    }
-
     const track = this._tracks.value[trackNumber]
+    const isText = track && track.meta.type !== 'pgs'
+
+    // jassub is slow to start, so text tracks share one
+    if (!isText || !(this.renderer instanceof ASS)) {
+      this.renderer?.destroy()
+      this.renderer = undefined
+    }
     if (!track) return
 
     lastSelectedTrack = track.meta
 
-    await this.jassub.renderer.setTrack(track.meta.header?.slice(0, -1) || defaultHeader)
-    for (const { text, duration, time } of track.events.values()) await this.jassub.renderer.processChunk(text, time, duration)
-    const lang = track.meta.language
-    if (LANGUAGE_OVERRIDES[lang]) {
-      const name = LANGUAGE_OVERRIDES[lang]
-      await this.jassub.renderer.setDefaultFont(name)
-    } else {
-      await this.jassub.renderer.setDefaultFont('roboto medium')
-    }
-    await this.jassub.resize()
+    const anchor = (this.video ?? this.canvas)!
+    this.renderer ??= isText ? new ASS(anchor, this.fonts, this.video, this.frame) : new PGS(anchor, track.file ?? track.meta.url!, this.video, this.frame)
+    this.renderer.timeOffset = this.delay
+    await this.renderer.select?.(track)
+  }
+
+  setDelay (delay: number) {
+    this.delay = delay
+    if (this.renderer) this.renderer.timeOffset = delay
+  }
+
+  // for the bunny player, renderers follow a video element on their own
+  async render (frame: Frame) {
+    this.frame = frame
+    await this.renderer?.render(frame)
   }
 
   destroy () {
-    this.jassub?.destroy()
+    this.destroyed = true
+    this.renderer?.destroy()
     for (const { events } of Object.values(this._tracks.value)) {
       events.clear()
     }

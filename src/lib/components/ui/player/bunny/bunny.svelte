@@ -71,7 +71,7 @@
     return (holdToFF ?? noopHold)(node, type)
   }
 
-  let subtitleCanvas: HTMLCanvasElement
+  let canvas: HTMLCanvasElement
   let engine: MediaEngine
   let loadedSrc = ''
   let loading = false
@@ -124,14 +124,13 @@
   }
 
   function setupSubtitles () {
-    if (!current || !subtitleCanvas) return
+    if (!current || !canvas) return
     subtitles?.destroy()
-    subtitles = new Subs(undefined, otherFiles, current, subtitleCanvas)
+    subtitles = new Subs(undefined, otherFiles, current, canvas)
 
     const loop = async (_now: number, meta: VideoFrameCallbackMetadata) => {
       if (!subtitles) return
-      await subtitles.jassub?.ready
-      subtitles.jassub?.manualRender(meta)
+      await subtitles.render(meta)
       engine.video.requestVideoFrameCallback(loop)
     }
     engine.video.requestVideoFrameCallback(loop)
@@ -239,6 +238,7 @@
 </script>
 
 <canvas
+  bind:this={canvas}
   use:mount
   use:customDoubleClick={{ double: (e) => dispatch('dblclick', e), single: (e) => dispatch('click', e), condition: !isMiniplayer }}
   use:holdAction={'pointer'}
@@ -249,4 +249,3 @@
   {...$$restProps}
   class={cn('size-full touch-none object-contain', immersed && 'cursor-none', isMiniplayer && 'cursor-pointer', fitWidth && 'object-cover', $$restProps.class)}
 />
-<canvas bind:this={subtitleCanvas} class='size-full object-contain pointer-events-none absolute inset-0' />

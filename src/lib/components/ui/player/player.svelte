@@ -160,7 +160,7 @@
     })
   }
 
-  $: if (subtitles?.jassub) subtitles.jassub.timeOffset = Number(subtitleDelay)
+  $: subtitles?.setDelay(Number(subtitleDelay))
 
   $: $isPlaying = !paused
 
@@ -466,10 +466,10 @@
     const entries = Object.entries(subtitles._tracks.value)
     if (!entries.length) return
     const offset = e.shiftKey ? -1 : 1
-    const index = entries.findIndex(([index]) => index === subtitles!.current.value) + offset
+    const index = entries.findIndex(([index]) => index === String(subtitles!.current.value)) + offset
     const [id, info] = entries.at(index) ?? [-1, { meta: { name: 'Off', language: 'Eng' } }]
     playAnimation(info.meta.name ?? info.meta.language ?? 'Eng')
-    subtitles.current.set(id)
+    subtitles.selectCaptions(id)
   }
 
   function seekBarKey (event: KeyboardEvent) {
@@ -1049,7 +1049,7 @@
     object-fit: cover !important;
   }
 
-  .seeking :global(.deband-canvas), .pip :global(.deband-canvas), .seeking :global(.JASSUB) {
+  .seeking :global(.deband-canvas), .pip :global(.deband-canvas), .seeking :global(.JASSUB), .seeking :global(.PGS) {
     display: none;
   }
 

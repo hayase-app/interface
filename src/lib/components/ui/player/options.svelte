@@ -145,7 +145,7 @@
             <Tree.Item id='subs'>
               <span slot='trigger'>Subtitles</span>
               <Tree.Sub>
-                <Tree.Item active={Number($current) === -1} on:click={() => { $current = -1; close() }}>
+                <Tree.Item active={Number($current) === -1} on:click={() => { subtitles?.selectCaptions(-1); close() }}>
                   <span>OFF</span>
                 </Tree.Item>
                 {#each Object.entries(normalizeSubs($tracks)) as [lang, _tracks] (lang)}
@@ -153,7 +153,7 @@
                     <span slot='trigger' class='capitalize'>{lang}</span>
                     <Tree.Sub>
                       {#each _tracks as { number, name }, i (i)}
-                        <Tree.Item active={Number(number) === Number($current)} on:click={() => { $current = number; close() }}>
+                        <Tree.Item active={Number(number) === Number($current)} on:click={() => { subtitles?.selectCaptions(number); close() }}>
                           <span>{name}</span>
                         </Tree.Item>
                       {/each}
