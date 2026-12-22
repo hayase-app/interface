@@ -160,6 +160,7 @@
     })
   }
 
+  $: if (subtitles) subtitles.timeOffset = Number(subtitleDelay)
   $: if (subtitles?.jassub) subtitles.jassub.timeOffset = Number(subtitleDelay)
   $: if (subtitles?.pgs) subtitles.pgs.timeOffset = Number(subtitleDelay)
 

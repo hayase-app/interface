@@ -99,6 +99,10 @@ export default class Subtitles {
   fonts: string[]
   jassub: JASSUB | null = null
   pgs: PGS | null = null
+  // the player sets the delay here too, so a renderer made later starts with it
+  timeOffset = 0
+  // last frame of the bunny player, which has no video element to ask
+  frame?: VideoFrameCallbackMetadata
   current = writable<number | string>(-1)
   set = get(settings)
 
@@ -115,6 +119,7 @@ export default class Subtitles {
     })
 
     settings.subscribe(set => {
+      this.set = set
       this._applyStyleOverride(set.subtitleStyle)
     })
 
@@ -150,7 +155,6 @@ export default class Subtitles {
         track.header ??= defaultHeader
         newtrack.meta = track
       }
-      await this.initSubtitleRenderer()
 
       if (!this.set.subtitleLanguage) return // if lang set to none dont autoselect
 
@@ -212,9 +216,10 @@ export default class Subtitles {
       const event = this.constructSub(subtitle, meta.type !== 'ass', events.size)
       events.set(key, event)
       if (Number(this.current.value) === trackNumber) {
-        await this.jassub?.ready
-        if (this.jassub?._destroyed) return
-        this.jassub?.renderer.processChunk(event.text, event.time, event.duration)
+        const { jassub } = this
+        await jassub?.ready
+        if (jassub?._destroyed) return
+        jassub?.renderer.processChunk(event.text, event.time, event.duration)
       }
     }).catch(console.error)
 
@@ -222,9 +227,10 @@ export default class Subtitles {
       const filtered = attachments.filter(attachment => (fontRx.test(attachment.filename) || attachment.mimetype.toLowerCase().includes('font')) && !this.fonts.includes(attachment.url))
       const urls = filtered.map(a => a.url)
       this.fonts.push(...urls)
-      await this.jassub?.ready
-      if (this.jassub?._destroyed) return
-      await this.jassub?.renderer.addFonts(urls)
+      const { jassub } = this
+      await jassub?.ready
+      if (jassub?._destroyed) return
+      await jassub?.renderer.addFonts(urls)
     }).catch(console.error)
   }
 
@@ -276,18 +282,24 @@ export default class Subtitles {
     const trackNumber = 1000 + Object.keys(this._tracks.value).length
     const newtrack = this.track(trackNumber)
     newtrack.meta = { type, header, url, number: trackNumber, name, language: (header && detectCJKLanguage(header)) ?? language ?? (name || 'eng'), _compressed: false, default: false, forced: false }
-    if (this.current.value === -1) {
-      await this.initSubtitleRenderer()
-      await this.selectCaptions(trackNumber)
-    }
+    if (this.current.value === -1) await this.selectCaptions(trackNumber)
   }
 
   async initSubtitleRenderer () {
     if (this.jassub) return
 
-    this.jassub = new JASSUB({
+    // a canvas can only be handed to one jassub, and jassub makes its own when there is a video
+    let canvas: HTMLCanvasElement | undefined
+    if (!this.video) {
+      canvas = document.createElement('canvas')
+      canvas.className = 'size-full object-contain pointer-events-none absolute inset-0'
+      this.canvas!.after(canvas)
+    }
+
+    const jassub = this.jassub = new JASSUB({
       video: this.video,
-      canvas: this.canvas!,
+      canvas: canvas!,
+      timeOffset: this.timeOffset,
       subContent: defaultHeader,
       fonts: this.fonts,
       maxRenderHeight: parseInt(this.set.subtitleRenderHeight) || 0,
@@ -299,7 +311,8 @@ export default class Subtitles {
       availableFonts: AVAILABLE_FONTS
     })
 
-    await this.jassub.ready
+    await jassub.ready
+    if (jassub._destroyed) return
 
     await this._applyStyleOverride(this.set.subtitleStyle)
   }
@@ -382,38 +395,47 @@ export default class Subtitles {
   }
 
   async selectCaptions (trackNumber: number | string) {
-    this.current.value = trackNumber
+    // the subscription of current calls this again
+    if (this.current.value !== trackNumber) return this.current.set(trackNumber)
 
-    if (!this.jassub) return
-
-    await this.jassub.ready
+    const track = this._tracks.value[trackNumber]
     this.pgs?.destroy()
     this.pgs = null
-    const track = this._tracks.value[trackNumber]
-    if (track?.meta.type === 'pgs') {
-      lastSelectedTrack = track.meta
-      this.pgs = new PGS(track.meta.url!, (this.video ?? this.canvas)!, this.video)
-      this.pgs.timeOffset = this.jassub.timeOffset
-    }
-    if (trackNumber === -1 || this.pgs) {
-      await this.jassub.renderer.setTrack(defaultHeader)
-      return await this.jassub.resize()
+
+    // jassub uses a lot of resources, so it only exists for text tracks
+    if (!track || track.meta.type === 'pgs') {
+      this.jassub?.destroy()
+      this.jassub = null
+      this.lastSubtitleStyle = undefined
     }
 
     if (!track) return
 
     lastSelectedTrack = track.meta
 
-    await this.jassub.renderer.setTrack(track.meta.header?.slice(0, -1) || defaultHeader)
-    for (const { text, duration, time } of track.events.values()) await this.jassub.renderer.processChunk(text, time, duration)
+    if (track.meta.type === 'pgs') {
+      this.pgs = new PGS(track.meta.url!, (this.video ?? this.canvas)!, this.video)
+      this.pgs.timeOffset = this.timeOffset
+      return
+    }
+
+    await this.initSubtitleRenderer()
+    const { jassub, video } = this
+    await jassub?.ready
+    if (!jassub || jassub._destroyed || this.current.value !== trackNumber) return
+
+    await jassub.renderer.setTrack(track.meta.header?.slice(0, -1) || defaultHeader)
+    for (const { text, duration, time } of track.events.values()) await jassub.renderer.processChunk(text, time, duration)
     const lang = track.meta.language
     if (LANGUAGE_OVERRIDES[lang]) {
       const name = LANGUAGE_OVERRIDES[lang]
-      await this.jassub.renderer.setDefaultFont(name)
+      await jassub.renderer.setDefaultFont(name)
     } else {
-      await this.jassub.renderer.setDefaultFont('roboto medium')
+      await jassub.renderer.setDefaultFont('roboto medium')
     }
-    await this.jassub.resize()
+    // jassub only draws on new frames, and none come while paused
+    const frame = video ? { mediaTime: video.currentTime, width: video.videoWidth, height: video.videoHeight, expectedDisplayTime: 0 } : this.frame
+    if (frame) await jassub.manualRender(frame, true)
   }
 
   destroy () {

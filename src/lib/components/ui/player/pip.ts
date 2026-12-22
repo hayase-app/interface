@@ -52,7 +52,7 @@ export default class PictureInPicture {
   async _on () {
     if (this.element.value) return
     if (!this.video) return
-    if (!this.subtitles?.jassub) {
+    if (!Object.keys(this.subtitles?._tracks.value ?? {}).length) {
       if (!this.deband) {
         return await this.video.requestPictureInPicture()
       }
@@ -73,7 +73,7 @@ export default class PictureInPicture {
     let loop: number
     canvas.width = this.video.videoWidth
     canvas.height = this.video.videoHeight
-    this.subtitles.jassub.resize(false, this.video.videoWidth, this.video.videoHeight)
+    this.subtitles?.jassub?.resize(false, this.video.videoWidth, this.video.videoHeight)
     const renderFrame = () => {
       context.drawImage(this.deband?.canvas ?? this.video!, 0, 0)
       if (canvas.width && canvas.height && this.subtitles?.jassub?._canvas) context.drawImage(this.subtitles.jassub._canvas, 0, 0, canvas.width, canvas.height)
