@@ -30,7 +30,7 @@ function detectCJKLanguage (str: string) {
 }
 
 export interface SubtitleEvent { text: string, time: number, duration: number }
-export interface Track { events: Map<string, SubtitleEvent>, meta: SubtitleTrack }
+export interface Track { events: Map<string, SubtitleEvent>, meta: SubtitleTrack, file?: File }
 export type Frame = Pick<VideoFrameCallbackMetadata, 'mediaTime' | 'width' | 'height' | 'expectedDisplayTime'>
 
 // what the players use, so they never need to know the subtitle format
@@ -38,7 +38,10 @@ export interface Renderer {
   timeOffset: number
   render: (frame: Frame) => Promise<void>
   drawTo: (context: CanvasRenderingContext2D, width: number, height: number) => void
-  // only for formats that are not a fixed size
+  // a pgs renderer loads its own data and is a fixed size, so it has none of these
+  select?: (track: Track) => Promise<void>
+  addEvent?: (event: SubtitleEvent) => Promise<void>
+  addFonts?: (urls: string[]) => Promise<void>
   resize?: (forceRepaint?: boolean, width?: number, height?: number) => Promise<void>
   destroy: () => Promise<void>
 }
@@ -54,6 +57,7 @@ export default class Subtitles {
   delay = 0
   frame?: Frame
   current = writable<number | string>(-1)
+  selectedTrack: number | string = -1
   set = get(settings)
 
   _tracks = writable<Record<number | string, Track>>({})
@@ -106,12 +110,12 @@ export default class Subtitles {
       const tracks = Object.entries(this._tracks.value)
 
       if (!tracks.length) return
-      if (tracks.length === 1) return this.selectCaptions(tracks[0]![0])
+      if (tracks.length === 1) return await this.selectCaptions(tracks[0]![0])
 
       const audioLanguage = this.set.audioLanguage
 
-      const selectDesired = (filteredTracks: typeof tracks) => {
-        if (filteredTracks.length === 1) return this.selectCaptions(filteredTracks[0]![0])
+      const selectDesired = async (filteredTracks: typeof tracks) => {
+        if (filteredTracks.length === 1) return await this.selectCaptions(filteredTracks[0]![0])
 
         const [desired] =
           // forced for the curent audio lang
@@ -126,31 +130,31 @@ export default class Subtitles {
           filteredTracks.find(([_, { meta }]) => meta.default) ??
           filteredTracks[0]!
 
-        return this.selectCaptions(desired)
+        return await this.selectCaptions(desired)
       }
 
       const matchesLast = lastSelectedTrack && tracks.filter(([_, { meta }]) => meta.language === lastSelectedTrack!.language && meta.name === lastSelectedTrack!.name)
 
       if (matchesLast?.length) {
-        if (matchesLast.length === 1) return this.selectCaptions(matchesLast[0]![0])
+        if (matchesLast.length === 1) return await this.selectCaptions(matchesLast[0]![0])
 
         const matchesLastNumber = matchesLast.find(([_, { meta }]) => meta.number === lastSelectedTrack!.number)
-        if (matchesLastNumber) return this.selectCaptions(matchesLastNumber[0])
+        if (matchesLastNumber) return await this.selectCaptions(matchesLastNumber[0])
 
-        return selectDesired(matchesLast)
+        return await selectDesired(matchesLast)
       }
 
       const wantedLanguages = tracks.filter(([_, { meta }]) => (meta.language ?? 'eng') === this.set.subtitleLanguage)
       if (wantedLanguages.length) {
-        return selectDesired(wantedLanguages)
+        return await selectDesired(wantedLanguages)
       }
 
       const englishFallback = tracks.filter(([_, { meta }]) => (meta.language ?? 'eng') === 'eng')
       if (englishFallback.length) {
-        return selectDesired(englishFallback)
+        return await selectDesired(englishFallback)
       }
 
-      this.selectCaptions(tracks[0]![0])
+      await this.selectCaptions(tracks[0]![0])
     }).catch(console.error)
 
     native.subtitles(this.selected.hash, this.selected.id, async (subtitle, trackNumber) => {
@@ -160,14 +164,14 @@ export default class Subtitles {
       if (events.has(key)) return
       const event = this.constructSub(subtitle, meta.type !== 'ass', events.size)
       events.set(key, event)
-      if (Number(this.current.value) === trackNumber && this.renderer instanceof ASS) await this.renderer.addEvent(event)
+      if (Number(this.current.value) === trackNumber) await this.renderer?.addEvent?.(event)
     }).catch(console.error)
 
     native.attachments(this.selected.hash, this.selected.id).then(async attachments => {
       const filtered = attachments.filter(attachment => (fontRx.test(attachment.filename) || attachment.mimetype.toLowerCase().includes('font')) && !this.fonts.includes(attachment.url))
       const urls = filtered.map(a => a.url)
       this.fonts.push(...urls)
-      if (this.renderer instanceof ASS) await this.renderer.addFonts(urls)
+      await this.renderer?.addFonts?.(urls)
     }).catch(console.error)
   }
 
@@ -207,19 +211,21 @@ export default class Subtitles {
       : filename.replace(this.selected.name.slice(0, this.selected.name.lastIndexOf('.')), '')
     ).replace(/[,._-]/g, ' ').trim()
 
-    // pgs is a bitmap format, the pgs renderer reads the file itself
-    const convert = await file.slice(0, 2).text() === 'PG' ? { type: 'pgs', url: URL.createObjectURL(file) } : Subtitles.convertSubText(await file.text(), extension)
+    // pgs is a bitmap format, there is no text to convert
+    const isPGS = await file.slice(0, 2).text() === 'PG'
+    const convert: { type: string, header?: string } | undefined = isPGS ? { type: 'pgs' } : Subtitles.convertSubText(await file.text(), extension)
     if (!convert) {
       console.warn('Unrecognized subtitle format', file.name)
       return
     }
-    const { header, type, url } = convert
+    const { header, type } = convert
     // picked after the await, or files that arrive together all get the same number and overwrite each other
     // lets hope there's no more than 1000 subtitle tracks in a file
     const trackNumber = 1000 + Object.keys(this._tracks.value).length
     const newtrack = this.track(trackNumber)
-    newtrack.meta = { type, header, url, number: trackNumber, name, language: (header && detectCJKLanguage(header)) ?? language ?? (name || 'eng'), _compressed: false, default: false, forced: false }
-    if (this.current.value === -1) this.selectCaptions(trackNumber)
+    if (isPGS) newtrack.file = file
+    newtrack.meta = { type, header, number: trackNumber, name, language: (header && detectCJKLanguage(header)) ?? language ?? (name || 'eng'), _compressed: false, default: false, forced: false }
+    if (this.current.value === -1) await this.selectCaptions(trackNumber)
   }
 
   track (trackNumber: number | string) {
@@ -260,9 +266,10 @@ export default class Subtitles {
     return { ...subtitle, text: `${subtitleIndex},0,Default,,0,0,0,,${text}` }
   }
 
-  selectCaptions (trackNumber: number | string) {
-    // the subscription of current calls this again
-    if (this.current.value !== trackNumber) return this.current.set(trackNumber)
+  async selectCaptions (trackNumber: number | string) {
+    if (this.selectedTrack === trackNumber) return
+    this.selectedTrack = trackNumber
+    this.current.value = trackNumber
 
     const track = this._tracks.value[trackNumber]
     const isText = track && track.meta.type !== 'pgs'
@@ -277,9 +284,9 @@ export default class Subtitles {
     lastSelectedTrack = track.meta
 
     const anchor = (this.video ?? this.canvas)!
-    this.renderer ??= isText ? new ASS(anchor, this.fonts, this.video, this.frame) : new PGS(anchor, track.meta.url!, this.video)
+    this.renderer ??= isText ? new ASS(anchor, this.fonts, this.video, this.frame) : new PGS(anchor, track.file ?? track.meta.url!, this.video)
     this.renderer.timeOffset = this.delay
-    if (this.renderer instanceof ASS) this.renderer.select(track)
+    await this.renderer.select?.(track)
   }
 
   setDelay (delay: number) {

@@ -99,21 +99,24 @@ export default class ASS extends JASSUB implements Renderer {
 
   async select ({ meta, events }: Track) {
     await this.ready
-    // not awaited one by one, or the lines of two tracks mix when switching fast
-    this.renderer.setTrack(meta.header?.slice(0, -1) || defaultHeader)
-    for (const { text, time, duration } of events.values()) this.renderer.processChunk(text, time, duration)
-    this.renderer.setDefaultFont(LANGUAGE_OVERRIDES[meta.language] ?? 'roboto medium')
-    await this.resize(true)
+    if (this._destroyed) return
+    // sent all at once, awaited one by one the lines of two tracks mix when switching fast
+    await Promise.all([
+      this.renderer.setTrack(meta.header?.slice(0, -1) || defaultHeader),
+      ...[...events.values()].map(({ text, time, duration }) => this.renderer.processChunk(text, time, duration)),
+      this.renderer.setDefaultFont(LANGUAGE_OVERRIDES[meta.language] ?? 'roboto medium')
+    ])
+    if (!this._destroyed) await this.resize(true)
   }
 
   async addEvent ({ text, time, duration }: SubtitleEvent) {
     await this.ready
-    if (!this._destroyed) this.renderer.processChunk(text, time, duration)
+    if (!this._destroyed) await this.renderer.processChunk(text, time, duration)
   }
 
   async addFonts (urls: string[]) {
     await this.ready
-    if (!this._destroyed) this.renderer.addFonts(urls)
+    if (!this._destroyed) await this.renderer.addFonts(urls)
   }
 
   async setStyle (style: typeof defaults.subtitleStyle) {
@@ -122,8 +125,7 @@ export default class ASS extends JASSUB implements Renderer {
     await this.ready
     if (this._destroyed) return
     if (style === 'none') {
-      this.renderer.disableStyleOverride()
-      this.renderer.setDefaultFont('roboto medium')
+      await Promise.all([this.renderer.disableStyleOverride(), this.renderer.setDefaultFont('roboto medium')])
       return
     }
     const overrideStyle: ASSStyle = {
@@ -152,8 +154,7 @@ export default class ASS extends JASSUB implements Renderer {
       Justify: 0,
       ...STYLE_OVERRIDES[style]
     }
-    this.renderer.styleOverride(overrideStyle)
-    this.renderer.setDefaultFont(overrideStyle.FontName)
+    await Promise.all([this.renderer.styleOverride(overrideStyle), this.renderer.setDefaultFont(overrideStyle.FontName)])
   }
 
   async render (frame: Frame) {

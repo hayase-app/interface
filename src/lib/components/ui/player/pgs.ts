@@ -22,13 +22,13 @@ export default class PGS implements Renderer {
   destroyed = false
   video?: HTMLVideoElement
 
-  constructor (anchor: HTMLElement, url: string, video?: HTMLVideoElement) {
+  constructor (anchor: HTMLElement, source: File | string, video?: HTMLVideoElement) {
     this.video = video
     this.canvas.className = 'PGS size-full object-contain pointer-events-none absolute inset-0'
     anchor.after(this.canvas)
     const canvas = this.canvas.transferControlToOffscreen()
     const Renderer = wrap<typeof PGSRenderer>(this.worker)
-    this.ready = new Renderer(url, transfer(canvas, [canvas])).then((renderer: unknown) => {
+    this.ready = new Renderer(source, transfer(canvas, [canvas])).then((renderer: unknown) => {
       this.renderer = renderer as Remote<PGSRenderer>
     })
     if (video) {

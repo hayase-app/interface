@@ -76,11 +76,11 @@ export default class PGSRenderer {
   pixels = new Uint32Array(1)
   image = new ImageData(new Uint8ClampedArray(this.pixels.buffer), 1, 1)
 
-  constructor (url: string, canvas: OffscreenCanvas) {
+  constructor (source: File | string, canvas: OffscreenCanvas) {
     this.canvas = canvas
     this.context = canvas.getContext('2d', { desynchronized: true })!
     this.context.imageSmoothingEnabled = false
-    this._load(url).catch(console.error)
+    this._load(source).catch(console.error)
   }
 
   render (time: number, since: number) {
@@ -194,11 +194,12 @@ export default class PGSRenderer {
     if (this.displaySets[index - 1]?.pts !== set.pts) this.displaySets.splice(index, 0, set)
   }
 
-  async _load (url: string) {
+  async _load (source: File | string) {
     let current: DisplaySet | undefined
     let pts = 0
     let buffer = new Uint8Array(0)
-    for await (const chunk of (await fetch(url)).body!) {
+    const stream = typeof source === 'string' ? (await fetch(source)).body! : source.stream()
+    for await (const chunk of stream) {
       buffer = buffer.length ? concat([buffer, chunk]) : chunk
       let offset = 0
       while (true) {
