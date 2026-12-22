@@ -7,29 +7,29 @@ import type PGSRenderer from './pgs.worker'
 import type { Frame, Renderer } from './subtitles'
 import type { Remote } from 'abslink'
 
-// parsing and drawing happen in a worker, this only sends the time of each frame
 export default class PGS implements Renderer {
   canvas = document.createElement('canvas')
   worker = new Worker({ name: 'pgs' })
-  ready: Promise<void>
+  ready
   renderer?: Remote<PGSRenderer>
   timeOffset = 0
-  time = 0
-  since = 0
-  lastTime = 0
-  seekTime = 0
+  time
+  seekTime
   busy = false
   destroyed = false
-  video?: HTMLVideoElement
+  video
 
-  constructor (anchor: HTMLElement, source: File | string, video?: HTMLVideoElement) {
+  constructor (anchor: HTMLElement, source: File | string, video?: HTMLVideoElement, frame?: Frame) {
     this.video = video
+    // no new frame comes while paused, so start with the one on screen
+    this.time = this.seekTime = video?.currentTime ?? frame?.mediaTime ?? 0
     this.canvas.className = 'PGS size-full object-contain pointer-events-none absolute inset-0'
     anchor.after(this.canvas)
     const canvas = this.canvas.transferControlToOffscreen()
     const Renderer = wrap<typeof PGSRenderer>(this.worker)
     this.ready = new Renderer(source, transfer(canvas, [canvas])).then((renderer: unknown) => {
       this.renderer = renderer as Remote<PGSRenderer>
+      this._demandRender()
     })
     if (video) {
       const loop = (_now: number, frame: Frame) => {
@@ -41,32 +41,29 @@ export default class PGS implements Renderer {
     }
   }
 
-  async render ({ mediaTime: time }: Frame) {
-    // a line that started before the last seek can be stale, the sets after it were never parsed
-    // the video element keeps its played ranges, the bunny player has none, so a jump in time counts as a seek there
-    let since = time
-    if (this.video) {
-      const { played, currentTime } = this.video
-      for (let i = 0; i < played.length; ++i) {
-        if (played.start(i) <= currentTime && currentTime <= played.end(i)) since = played.start(i)
-      }
-    } else {
-      if (Math.abs(time - this.lastTime) > 1) this.seekTime = time
-      since = this.seekTime
-    }
-    this.lastTime = time
-    this.time = time + this.timeOffset
-    this.since = since + this.timeOffset
+  async render ({ mediaTime }: Frame) {
+    if (Math.abs(mediaTime - this.time) > 1) this.seekTime = mediaTime
+    this.time = mediaTime
     await this._demandRender()
   }
 
-  // one frame in flight, frames that come in the meantime only leave the newest time
+  // a line that started before the last seek can be stale, the sets after it were never parsed
+  // the video element keeps its played ranges, the bunny player has none, so a jump in time counts as a seek there
+  _since () {
+    if (!this.video) return this.seekTime
+    const { played, currentTime } = this.video
+    for (let i = 0; i < played.length; ++i) {
+      if (played.start(i) <= currentTime && currentTime <= played.end(i)) return played.start(i)
+    }
+    return this.time
+  }
+
   async _demandRender () {
     if (!this.renderer || this.busy) return
     this.busy = true
-    const { time, since } = this
+    const { time, timeOffset } = this
     try {
-      await this.renderer.render(time, since)
+      await this.renderer.render(time + timeOffset, this._since() + timeOffset)
     } catch (e) {
       console.error(e)
     } finally {
@@ -75,11 +72,14 @@ export default class PGS implements Renderer {
     if (this.time !== time && !this.destroyed) await this._demandRender()
   }
 
-  // pgs keeps the frame size of the disc, encodes often crop the video, so center it at the same width
+  // pgs keeps the frame size of the disc, encodes often crop the bars, so center it over the video
   drawTo (context: CanvasRenderingContext2D, width: number, height: number) {
-    if (!this.canvas.width) return
-    const scaledHeight = this.canvas.height * width / this.canvas.width
-    context.drawImage(this.canvas, 0, (height - scaledHeight) / 2, width, scaledHeight)
+    const { canvas } = this
+    if (!canvas.width || !canvas.height) return
+    const scale = Math.max(width / canvas.width, height / canvas.height)
+    const scaledWidth = canvas.width * scale
+    const scaledHeight = canvas.height * scale
+    context.drawImage(canvas, (width - scaledWidth) / 2, (height - scaledHeight) / 2, scaledWidth, scaledHeight)
   }
 
   async destroy () {

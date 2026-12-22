@@ -66,7 +66,6 @@ const LANGUAGE_OVERRIDES: Record<string, string> = {
   zh: 'Noto Sans HK'
 }
 
-// every text format is converted to ass, so this draws all of them
 export default class ASS extends JASSUB implements Renderer {
   style?: typeof defaults.subtitleStyle
   unsubscribe
@@ -106,7 +105,12 @@ export default class ASS extends JASSUB implements Renderer {
       ...[...events.values()].map(({ text, time, duration }) => this.renderer.processChunk(text, time, duration)),
       this.renderer.setDefaultFont(LANGUAGE_OVERRIDES[meta.language] ?? 'roboto medium')
     ])
-    if (!this._destroyed) await this.resize(true)
+    await this.resize(true)
+  }
+
+  async resize (...args: Parameters<JASSUB['resize']>) {
+    await this.ready
+    if (!this._destroyed) await super.resize(...args)
   }
 
   async addEvent ({ text, time, duration }: SubtitleEvent) {

@@ -68,9 +68,8 @@ export default class PGSRenderer {
   time = 0
   since = 0
   loaded = false
-  canvas: OffscreenCanvas
-  context: OffscreenCanvasRenderingContext2D
-  // one page for every object, grown to the largest one
+  canvas
+  context
   page = new OffscreenCanvas(1, 1)
   pageContext = this.page.getContext('2d')!
   pixels = new Uint32Array(1)
@@ -79,7 +78,6 @@ export default class PGSRenderer {
   constructor (source: File | string, canvas: OffscreenCanvas) {
     this.canvas = canvas
     this.context = canvas.getContext('2d', { desynchronized: true })!
-    this.context.imageSmoothingEnabled = false
     this._load(source).catch(console.error)
   }
 
@@ -191,7 +189,10 @@ export default class PGSRenderer {
 
   _add (set: DisplaySet) {
     const index = this._after(set.pts)
-    if (this.displaySets[index - 1]?.pts !== set.pts) this.displaySets.splice(index, 0, set)
+    if (this.displaySets[index - 1]?.pts === set.pts) return
+    this.displaySets.splice(index, 0, set)
+    // an earlier set can carry the palette or objects of the one on screen
+    if (set.pts <= this.time * CLOCK) this.shown = undefined
   }
 
   async _load (source: File | string) {
@@ -225,8 +226,6 @@ export default class PGSRenderer {
         offset = end
       }
       buffer = buffer.subarray(offset)
-      // an earlier set can carry the palette or objects of the one on screen
-      this.shown = undefined
       this._render()
     }
     this.loaded = true

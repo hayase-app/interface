@@ -52,7 +52,8 @@ export default class PictureInPicture {
   async _on () {
     if (this.element.value) return
     if (!this.video) return
-    if (!this.subtitles?.renderer) {
+    // subtitles that are off have no renderer, but can be turned on during pip
+    if (!this.subtitles || !Object.keys(this.subtitles._tracks.value).length) {
       if (!this.deband) {
         return await this.video.requestPictureInPicture()
       }
@@ -73,7 +74,7 @@ export default class PictureInPicture {
     let loop: number
     canvas.width = this.video.videoWidth
     canvas.height = this.video.videoHeight
-    this.subtitles.renderer.resize?.(false, this.video.videoWidth, this.video.videoHeight)
+    this.subtitles.renderer?.resize?.(false, this.video.videoWidth, this.video.videoHeight)
     const renderFrame = () => {
       context.drawImage(this.deband?.canvas ?? this.video!, 0, 0)
       this.subtitles?.renderer?.drawTo(context, canvas.width, canvas.height)

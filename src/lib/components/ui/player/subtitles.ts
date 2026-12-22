@@ -4,7 +4,6 @@ import { get } from 'svelte/store'
 import ASS, { defaultHeader } from './ass'
 import PGS from './pgs'
 
-import type { ResolvedFile } from './resolver'
 import type { MediaInfo } from './util'
 import type { SubtitleTrack, TorrentFile } from 'native'
 
@@ -33,7 +32,6 @@ export interface SubtitleEvent { text: string, time: number, duration: number }
 export interface Track { events: Map<string, SubtitleEvent>, meta: SubtitleTrack, file?: File }
 export type Frame = Pick<VideoFrameCallbackMetadata, 'mediaTime' | 'width' | 'height' | 'expectedDisplayTime'>
 
-// what the players use, so they never need to know the subtitle format
 export interface Renderer {
   timeOffset: number
   render: (frame: Frame) => Promise<void>
@@ -49,13 +47,14 @@ export interface Renderer {
 let lastSelectedTrack: SubtitleTrack | undefined
 
 export default class Subtitles {
-  video?: HTMLVideoElement
-  canvas?: HTMLCanvasElement
-  selected: ResolvedFile
-  fonts: string[]
+  video
+  canvas
+  selected
+  fonts
   renderer?: Renderer
   delay = 0
   frame?: Frame
+  destroyed = false
   current = writable<number | string>(-1)
   set = get(settings)
 
@@ -206,9 +205,8 @@ export default class Subtitles {
       : filename.replace(this.selected.name.slice(0, this.selected.name.lastIndexOf('.')), '')
     ).replace(/[,._-]/g, ' ').trim()
 
-    // pgs is a bitmap format, there is no text to convert
-    const isPGS = await file.slice(0, 2).text() === 'PG'
-    const convert: { type: string, header?: string } | undefined = isPGS ? { type: 'pgs' } : Subtitles.convertSubText(await file.text(), extension)
+    const isPGS = subtitleExtensions.includes(extension) ? ['sup', 'pgs'].includes(extension) : await file.slice(0, 2).text() === 'PG'
+    const convert = isPGS ? { type: 'pgs', header: undefined } : Subtitles.convertSubText(await file.text(), extension)
     if (!convert) {
       console.warn('Unrecognized subtitle format', file.name)
       return
@@ -262,7 +260,8 @@ export default class Subtitles {
   }
 
   async selectCaptions (trackNumber: number | string) {
-    if (this.current.value === trackNumber) return
+    // tracks and files can finish loading after the player closes
+    if (this.destroyed || this.current.value === trackNumber) return
     this.current.value = trackNumber
 
     const track = this._tracks.value[trackNumber]
@@ -278,7 +277,7 @@ export default class Subtitles {
     lastSelectedTrack = track.meta
 
     const anchor = (this.video ?? this.canvas)!
-    this.renderer ??= isText ? new ASS(anchor, this.fonts, this.video, this.frame) : new PGS(anchor, track.file ?? track.meta.url!, this.video)
+    this.renderer ??= isText ? new ASS(anchor, this.fonts, this.video, this.frame) : new PGS(anchor, track.file ?? track.meta.url!, this.video, this.frame)
     this.renderer.timeOffset = this.delay
     await this.renderer.select?.(track)
   }
@@ -295,6 +294,7 @@ export default class Subtitles {
   }
 
   destroy () {
+    this.destroyed = true
     this.renderer?.destroy()
     for (const { events } of Object.values(this._tracks.value)) {
       events.clear()

@@ -466,7 +466,7 @@
     const entries = Object.entries(subtitles._tracks.value)
     if (!entries.length) return
     const offset = e.shiftKey ? -1 : 1
-    const index = entries.findIndex(([index]) => index === subtitles!.current.value) + offset
+    const index = entries.findIndex(([index]) => index === String(subtitles!.current.value)) + offset
     const [id, info] = entries.at(index) ?? [-1, { meta: { name: 'Off', language: 'Eng' } }]
     playAnimation(info.meta.name ?? info.meta.language ?? 'Eng')
     subtitles.selectCaptions(id)
