@@ -67,6 +67,7 @@ export default class PGSRenderer {
   shown?: DisplaySet
   time = 0
   since = 0
+  loaded = false
   canvas: OffscreenCanvas
   context: OffscreenCanvasRenderingContext2D
   // one page for every object, grown to the largest one
@@ -91,8 +92,8 @@ export default class PGSRenderer {
   _render () {
     const index = this._after(this.time * CLOCK) - 1
     const set = this.displaySets[index]
-    // a set stays up until the next one, which is unknown if the video between them was skipped
-    if (set && set.pts < this.since * CLOCK) return this._draw(undefined, -1)
+    // a set stays up until the next one, which is unknown if the video between them was skipped and the stream is still open
+    if (set && !this.loaded && set.pts < this.since * CLOCK) return this._draw(undefined, -1)
     this._draw(set, index)
   }
 
@@ -227,6 +228,8 @@ export default class PGSRenderer {
       this.shown = undefined
       this._render()
     }
+    this.loaded = true
+    this._render()
   }
 }
 
