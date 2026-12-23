@@ -787,7 +787,7 @@
 <svelte:window on:keydown|capture={stopAnimation} />
 
 <div class='size-full relative content-center bg-background overflow-clip text-left touch-none'
-  class:fitWidth class:seeking class:pip={pictureInPictureElement} bind:this={wrapper}
+  class:fitWidth class:seeking class:pip={pictureInPictureElement} class:aspect-video={isMiniplayer && readyState === 0} bind:this={wrapper}
   on:navigate={() => resetMove(2000)}
   on:wheel={handleWheel}
   on:focusin={stopAnimation}
