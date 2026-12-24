@@ -51,7 +51,7 @@
   {/each}
   <div class='flex w-full justify-between mt-auto text-[9.6px] px-6'>
     <div class='flex items-center leading-none'>
-      <Button size='icon-sm' variant='ghost' class='mr-1' on:click={() => client.toggleLike(comment.id, 'THREAD_COMMENT', !!comment.isLiked)} disabled={isLocked || !$viewer?.viewer}>
+      <Button size='icon-sm' variant='ghost' class='mr-1' on:click={() => client.toggleLike(comment.id, 'THREAD_COMMENT')} disabled={isLocked || !$viewer?.viewer}>
         <Heart fill={comment.isLiked ? 'currentColor' : 'transparent'} size={iconSizes['icon-sm']} />
       </Button>
       <Write parentCommentId={comment.id} {threadId} {isLocked} {rootCommentId}>

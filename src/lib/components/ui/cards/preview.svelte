@@ -65,9 +65,9 @@
       <span class='text-nowrap flex items-center'>
         {season(media)}
       </span>
-      {#if media.averageScore && !spoiler}
+      {#if media.weightedScore && !spoiler}
         <span class='text-nowrap flex items-center text-ellipsis'>
-          {media.averageScore}%
+          {media.weightedScore}%
         </span>
       {/if}
     </div>

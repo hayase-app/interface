@@ -32,7 +32,7 @@ export function entry (media: { id: number }) {
   return derived(authAggregator.mediaListEntry(media.id), $e => $e)
 }
 
-export function of (media: Pick<Media, 'aired' | 'notaired' | 'episodes' | 'id'>, eps?: { episodeCount?: number | null } | null) {
+export function of (media: Pick<Media, 'previousAiringEpisode' | 'notaired' | 'episodes' | 'id'>, eps?: { episodeCount?: number | null } | null) {
   return derived(progress(media), $prog => {
     const count = episodes(media, eps ?? { episodeCount: $prog })
     if (count === 1 || !count) return

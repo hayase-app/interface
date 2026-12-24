@@ -2,7 +2,8 @@ import Debug from 'debug'
 import { get } from 'svelte/store'
 import { toast } from 'svelte-sonner'
 
-import { dedupeAiring, episodes, isMovie, type Media, getParentForSpecial, isSingleEpisode } from '../anilist'
+import { client, dedupeAiring, episodes, isMovie, type Media, getParentForSpecial, isSingleEpisode } from '../anilist'
+import { IDAired } from '../anilist/queries'
 import { episodes as _episodes } from '../anizip'
 import native from '../native'
 import { settings, type videoResolutions } from '../settings'
@@ -181,7 +182,12 @@ export const extensions = new class Extensions {
   async _getQueryOptions (media: Media, episode: number) {
     const aniDBMeta = await this._ALToAniDB(media)
     const { anidb_id: anidbAid, mal_id: malId, themoviedb_id: tmdbId, kitsu_id: kitsuId, thetvdb_id: tvdbId, imdb_id: imdbId } = aniDBMeta?.mappings ?? {}
-    const { anidbEid, tvdbId: tvdbEId, absoluteEpisodeNumber } = (anidbAid && makeEpisodeList(media, aniDBMeta)[episode - 1]) || {}
+    let aired = media.aired
+    // only specials need the air dates to match episodes. AL requests retry forever, so don't let them block the search
+    if (!aired && aniDBMeta?.specialCount) {
+      aired = (await raceTimeout(client.client.query(IDAired, { id: media.id }, { requestPolicy: 'cache-first' }).toPromise()))?.data?.Media?.aired
+    }
+    const { anidbEid, tvdbId: tvdbEId, absoluteEpisodeNumber } = (anidbAid && makeEpisodeList({ ...media, aired }, aniDBMeta)[episode - 1]) || {}
     debug(`AniDB Mapping: ${anidbAid} ${anidbEid}`)
 
     return {

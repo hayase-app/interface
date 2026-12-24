@@ -5,7 +5,7 @@ import { derived, get, writable, type Writable } from 'svelte/store'
 
 import { nsfw } from '../settings/settings'
 
-import { AnimePage, Comments, DeleteEntry, DeleteThreadComment, Entry, Following, FollowingMany, type FullMedia, type FullMediaList, IDCard, IDMedia, RecrusiveRelations, SaveThreadComment, Schedule, Search, Threads, ToggleFavourite, ToggleLike, UpdateUser, User, UserLists } from './queries'
+import { AnimePage, Comments, DeleteEntry, DeleteThreadComment, Entry, Following, FollowingMany, type FullMedia, type FullMediaList, IDAired, IDCard, IDMedia, RecrusiveRelations, SaveThreadComment, Schedule, Search, Threads, ToggleFavourite, ToggleLike, UpdateUser, User, UserLists } from './queries'
 import urqlClient from './urql-client'
 import { seasonsForDate, removeDiacritics } from './util'
 
@@ -259,6 +259,11 @@ class AnilistClient {
     return queryStore({ client: this.client, query: IDCard, variables: { id }, context: { requestPolicy } })
   }
 
+  aired (id: number, pause?: boolean) {
+    debug('aired: fetching aired episodes for media with ID', id)
+    return queryStore({ client: this.client, query: IDAired, variables: { id }, context: { requestPolicy: 'cache-first' }, pause })
+  }
+
   following (animeID: number) {
     debug('following: fetching following for anime with ID', animeID)
     if (!this.client.viewer.value?.viewer?.id) return
@@ -281,9 +286,9 @@ class AnilistClient {
     return queryStore({ client: this.client, query: Comments, variables: { threadId, page } })
   }
 
-  async toggleLike (id: number, type: 'THREAD' | 'THREAD_COMMENT' | 'ACTIVITY' | 'ACTIVITY_REPLY', wasLiked: boolean) {
-    debug('toggleLike: toggling like for ID', id, 'type', type, 'wasLiked', wasLiked)
-    return await this.client.mutation(ToggleLike, { id, type, wasLiked })
+  async toggleLike (id: number, type: 'THREAD' | 'THREAD_COMMENT' | 'ACTIVITY' | 'ACTIVITY_REPLY') {
+    debug('toggleLike: toggling like for ID', id, 'type', type)
+    return await this.client.mutation(ToggleLike, { id, type })
   }
 
   async comment (variables: VariablesOf<typeof SaveThreadComment> & { rootCommentId?: number }) {
@@ -293,7 +298,8 @@ class AnilistClient {
 
   async deleteComment (id: number, rootCommentId: number) {
     debug('deleteComment: deleting comment with ID', id, 'rootCommentId', rootCommentId)
-    return await this.client.mutation(DeleteThreadComment, { id, rootCommentId })
+    const variables: VariablesOf<typeof DeleteThreadComment> & { rootCommentId: number } = { id, rootCommentId }
+    return await this.client.mutation(DeleteThreadComment, variables)
   }
 
   animePage (id: number) {

@@ -103,9 +103,9 @@
             {season(current)}
           </Button>
         {/if}
-        {#if current.averageScore}
-          <Button class='select:!text-foreground h-7 text-nowrap bg-primary/10 select:!bg-primary/15 font-bold {getTextColorForRating(current.averageScore)}' on:click={() => goto('/#/app/search', { state: { search: { sort: ['SCORE_DESC'] } } })}>
-            {current.averageScore}%
+        {#if current.weightedScore}
+          <Button class='select:!text-foreground h-7 text-nowrap bg-primary/10 select:!bg-primary/15 font-bold {getTextColorForRating(current.weightedScore)}' on:click={() => goto('/#/app/search', { state: { search: { sort: ['SCORE_DESC'] } } })}>
+            {current.weightedScore}%
           </Button>
         {/if}
       </div>

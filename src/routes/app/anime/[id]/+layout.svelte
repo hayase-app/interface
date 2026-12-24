@@ -114,10 +114,10 @@
                 {season(media)}
               </Button>
             {/if}
-            {#if media.averageScore && !underPoweredSpoiler}
-              <Button class={cn('rounded px-3.5 font-bold text-contrast h-6 py-0 text-base', getBGColorForRating(spoiler ? 100 : media.averageScore))} on:click={() => goto('/#/app/search', { state: { search: { sort: ['SCORE_DESC'] } } })}>
+            {#if media.weightedScore && !underPoweredSpoiler}
+              <Button class={cn('rounded px-3.5 font-bold text-contrast h-6 py-0 text-base', getBGColorForRating(spoiler ? 100 : media.weightedScore))} on:click={() => goto('/#/app/search', { state: { search: { sort: ['SCORE_DESC'] } } })}>
                 <span class={cn(spoiler && 'blur-[3px]')}>
-                  {spoiler ? 50 : media.averageScore}%
+                  {spoiler ? 50 : media.weightedScore}%
                 </span>
               </Button>
             {/if}

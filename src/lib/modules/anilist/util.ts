@@ -1,8 +1,6 @@
 import { settings } from '../settings'
 
-import type { ScheduleMedia } from './queries'
 import type { Media, MediaEdge } from './types'
-import type { ResultOf } from 'gql.tada'
 
 export function banner (media: Pick<Media, 'trailer' | 'bannerImage' | 'coverImage'>): string | undefined {
   if (media.bannerImage) return media.bannerImage
@@ -110,11 +108,11 @@ export function format (media: Pick<Media, 'format'>): string {
   return 'N/A'
 }
 
-export function episodes (media: Pick<Media, 'aired' | 'notaired' | 'episodes' | 'id'>, eps?: { episodeCount?: number | null } | null): number {
+export function episodes (media: Pick<Media, 'previousAiringEpisode' | 'notaired' | 'episodes' | 'id'>, eps?: { episodeCount?: number | null } | null): number {
   if (media.episodes) return media.episodes
 
-  const upcoming = media.aired?.n?.at(-1)?.e ?? 0
-  const past = media.notaired?.n?.at(-1)?.e ?? 0
+  const past = media.previousAiringEpisode?.episode ?? 0
+  const upcoming = media.notaired?.n?.at(-1)?.e ?? 0
   const mappings = eps?.episodeCount ?? 0
 
   return Math.max(upcoming, past, mappings)
@@ -172,7 +170,7 @@ export const nextYear = currentYear + (nextSeason === 'WINTER' ? 1 : 0)
 export const lastSeason = getSeasonForMonth(month - 3)
 export const lastYear = currentYear - (lastSeason === 'FALL' ? 1 : 0)
 
-export function dedupeAiring (media: ResultOf<typeof ScheduleMedia>) {
+export function dedupeAiring (media: Pick<Media, 'aired' | 'notaired'>) {
   return [...media.aired?.n ?? [], ...media.notaired?.n ?? []].filter((v, i, a) => v != null && a.findIndex(s => s?.e === v.e) === i) as Array<{ a: number, e: number }>
 }
 

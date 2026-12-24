@@ -78,6 +78,17 @@ export const MediaEdgeFrag = gql(`
   }
 `, [EdgeMedia])
 
+export const AiredSchedule = gql(`
+  fragment AiredSchedule on Media @_unmask {
+    aired: airingSchedule(page: 1, perPage: 50) {
+      n: nodes {
+        a: airingAt,
+        e: episode
+      }
+    }
+  }
+`)
+
 export const FullMedia = gql(`
   fragment FullMedia on Media @_unmask {
 id,
@@ -95,7 +106,7 @@ format,
 status,
 episodes,
 duration,
-averageScore,
+weightedScore,
 genres,
 isFavourite,
 coverImage {
@@ -109,10 +120,11 @@ isAdult,
 bannerImage,
 synonyms,
 nextAiringEpisode {
-  id,
-  timeUntilAiring,
   episode,
   airingAt
+},
+previousAiringEpisode {
+  episode
 },
 startDate {
   year,
@@ -138,12 +150,6 @@ studios(isMain: true) {
   }
 },
 notaired: airingSchedule(page: 1, perPage: 50, notYetAired: true) {
-  n: nodes {
-    a: airingAt,
-    e: episode
-  }
-},
-aired: airingSchedule(page: 1, perPage: 50, notYetAired: false) {
   n: nodes {
     a: airingAt,
     e: episode
@@ -206,6 +212,15 @@ export const IDMedia = gql(`
     }
   }
 `, [FullMedia])
+
+export const IDAired = gql(`
+  query IDAired($id: Int!) {
+    Media(id: $id, type: ANIME) {
+      id,
+      ...AiredSchedule
+    }
+  }
+`, [AiredSchedule])
 
 export const IDCard = gql(`
   query IDCard($id: Int!) {
@@ -321,12 +336,7 @@ export const ScheduleMedia = gql(`
       episode,
       airingAt
     }
-    aired: airingSchedule(page: 1, perPage: 50, notYetAired: false) {
-      n: nodes {
-        a: airingAt,
-        e: episode
-      }
-    },
+    ...AiredSchedule,
     notaired: airingSchedule(page: 1, perPage: 50, notYetAired: true) {
       n: nodes {
         a: airingAt,
@@ -334,7 +344,7 @@ export const ScheduleMedia = gql(`
       }
     }
   }
-`)
+`, [AiredSchedule])
 
 export const Schedule = gql(`
   query Schedule($seasonCurrent: MediaSeason, $seasonYearCurrent: Int, $seasonLast: MediaSeason, $seasonYearLast: Int, $seasonNext: MediaSeason, $seasonYearNext: Int, $onList: Boolean, $ids: [Int], $formatNot: MediaFormat, $nsfw: [String]) {
@@ -613,6 +623,7 @@ export const AnimePage = gql(`
   query AnimePage($id: Int!) {
     Media(id: $id, type: ANIME) {
       ...FullMedia,
+      ...AiredSchedule,
       recommendations(sort: [RATING_DESC, ID], perPage: 24) {
         nodes {
           id,
@@ -644,4 +655,4 @@ export const AnimePage = gql(`
       }
     }
   }
-`, [FullMedia, ThreadFrag, UserFrag, EdgeMedia])
+`, [FullMedia, AiredSchedule, ThreadFrag, UserFrag, EdgeMedia])

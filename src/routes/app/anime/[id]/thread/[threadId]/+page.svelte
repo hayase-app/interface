@@ -56,7 +56,7 @@
   <Shadow html={thread.body ?? ''} class='my-3 text-muted-foreground [&_*]:flex [&_*]:flex-col [&_br]:hidden overflow-clip' />
   <div class='flex w-full justify-between mt-auto text-[9.6px]'>
     <div class='flex items-center leading-none'>
-      <Button size='icon-sm' variant='ghost' class='mr-1' on:click={() => client.toggleLike(thread.id, 'THREAD', !!thread.isLiked)} disabled={!!thread.isLocked || !$viewer?.viewer}>
+      <Button size='icon-sm' variant='ghost' class='mr-1' on:click={() => client.toggleLike(thread.id, 'THREAD')} disabled={!!thread.isLocked || !$viewer?.viewer}>
         <Heart fill={thread.isLiked ? 'currentColor' : 'transparent'} size={iconSizes['icon-sm']} />
       </Button>
       <Write threadId={thread.id} isLocked={!!thread.isLocked}>
