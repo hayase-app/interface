@@ -170,8 +170,8 @@ export const nextYear = currentYear + (nextSeason === 'WINTER' ? 1 : 0)
 export const lastSeason = getSeasonForMonth(month - 3)
 export const lastYear = currentYear - (lastSeason === 'FALL' ? 1 : 0)
 
-export function dedupeAiring (media: Pick<Media, 'aired' | 'notaired'>) {
-  return [...media.aired?.n ?? [], ...media.notaired?.n ?? []].filter((v, i, a) => v != null && a.findIndex(s => s?.e === v.e) === i) as Array<{ a: number, e: number }>
+export function dedupeAiring (media: Pick<Media, 'aired' | 'aired2' | 'notaired'>) {
+  return [...media.aired?.n ?? [], ...media.aired2?.n ?? [], ...media.notaired?.n ?? []].filter((v, i, a) => v != null && a.findIndex(s => s?.e === v.e) === i) as Array<{ a: number, e: number }>
 }
 
 export function getBGColorForRating (rating: number) {

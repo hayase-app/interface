@@ -24,7 +24,7 @@
       {#if mediaInfo.media}
         {#await Promise.all([eps(mediaInfo.media.id), client.single(mediaInfo.media.id)]) then [eps, media]}
           {#if media.data?.Media}
-            <EpisodesList {eps} media={{ ...media.data.Media, aired: $aired.data?.Media?.aired }} class='!px-0 !py-3 xs:!p-3 sm:!p-6 !mx-0' />
+            <EpisodesList {eps} media={{ ...media.data.Media, ...$aired.data?.Media }} class='!px-0 !py-3 xs:!p-3 sm:!p-6 !mx-0' />
           {/if}
         {/await}
       {/if}

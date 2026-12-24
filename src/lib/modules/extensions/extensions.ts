@@ -182,12 +182,12 @@ export const extensions = new class Extensions {
   async _getQueryOptions (media: Media, episode: number) {
     const aniDBMeta = await this._ALToAniDB(media)
     const { anidb_id: anidbAid, mal_id: malId, themoviedb_id: tmdbId, kitsu_id: kitsuId, thetvdb_id: tvdbId, imdb_id: imdbId } = aniDBMeta?.mappings ?? {}
-    let aired = media.aired
+    let airedMedia: Pick<Media, 'aired' | 'aired2'> | null | undefined
     // only specials need the air dates to match episodes. AL requests retry forever, so don't let them block the search
-    if (!aired && aniDBMeta?.specialCount) {
-      aired = (await raceTimeout(client.client.query(IDAired, { id: media.id }, { requestPolicy: 'cache-first' }).toPromise()))?.data?.Media?.aired
+    if (!media.aired && aniDBMeta?.specialCount) {
+      airedMedia = (await raceTimeout(client.client.query(IDAired, { id: media.id }, { requestPolicy: 'cache-first' }).toPromise()))?.data?.Media
     }
-    const { anidbEid, tvdbId: tvdbEId, absoluteEpisodeNumber } = (anidbAid && makeEpisodeList({ ...media, aired }, aniDBMeta)[episode - 1]) || {}
+    const { anidbEid, tvdbId: tvdbEId, absoluteEpisodeNumber } = (anidbAid && makeEpisodeList({ ...media, ...airedMedia }, aniDBMeta)[episode - 1]) || {}
     debug(`AniDB Mapping: ${anidbAid} ${anidbEid}`)
 
     return {

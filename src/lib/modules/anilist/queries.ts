@@ -78,9 +78,16 @@ export const MediaEdgeFrag = gql(`
   }
 `, [EdgeMedia])
 
+// AL returns at most 25 nodes per page, even if perPage is higher, so series with more than 25 episodes need a 2nd page
 export const AiredSchedule = gql(`
   fragment AiredSchedule on Media @_unmask {
-    aired: airingSchedule(page: 1, perPage: 50) {
+    aired: airingSchedule(page: 1, perPage: 25) {
+      n: nodes {
+        a: airingAt,
+        e: episode
+      }
+    },
+    aired2: airingSchedule(page: 2, perPage: 25) {
       n: nodes {
         a: airingAt,
         e: episode
