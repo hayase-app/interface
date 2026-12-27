@@ -11,7 +11,6 @@ export default class PGS implements Renderer {
   canvas = document.createElement('canvas')
   worker = new Worker({ name: 'pgs' })
   ready
-  renderer?: Remote<PGSRenderer>
   timeOffset = 0
   time
   busy = false
@@ -24,10 +23,8 @@ export default class PGS implements Renderer {
     anchor.after(this.canvas)
     const canvas = this.canvas.transferControlToOffscreen()
     const Renderer = wrap<typeof PGSRenderer>(this.worker)
-    this.ready = new Renderer(source, transfer(canvas, [canvas])).then((renderer: unknown) => {
-      this.renderer = renderer as Remote<PGSRenderer>
-      this._demandRender()
-    })
+    this.ready = new Renderer(source, transfer(canvas, [canvas])) as unknown as Promise<Remote<PGSRenderer>>
+    this._demandRender()
     if (video) {
       const loop = (_now: number, frame: Frame) => {
         if (this.destroyed) return
@@ -44,17 +41,18 @@ export default class PGS implements Renderer {
   }
 
   async _demandRender () {
-    if (!this.renderer || this.busy) return
+    if (this.busy || this.destroyed) return
     this.busy = true
+    const renderer = await this.ready
     const { time, timeOffset } = this
     try {
-      await this.renderer.render(time + timeOffset)
+      await renderer.render(time + timeOffset)
     } catch (e) {
       console.error(e)
     } finally {
       this.busy = false
     }
-    if (this.time !== time && !this.destroyed) await this._demandRender()
+    if (this.time !== time) await this._demandRender()
   }
 
   // pgs keeps the frame size of the disc, encodes often crop the bars, so center it over the video
@@ -70,13 +68,7 @@ export default class PGS implements Renderer {
   async destroy () {
     this.destroyed = true
     this.canvas.remove()
-    try {
-      await this.ready
-      // terminating the worker alone leaves its request pending in the browser
-      await this.renderer?.destroy()
-      await this.renderer?.[releaseProxy]()
-    } finally {
-      this.worker.terminate()
-    }
+    const renderer = await this.ready
+    await renderer[releaseProxy]()
   }
 }

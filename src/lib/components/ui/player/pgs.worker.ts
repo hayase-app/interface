@@ -1,3 +1,4 @@
+import { finalizer } from 'abslink'
 import { expose } from 'abslink/w3c'
 import { concat } from 'uint8-util'
 
@@ -87,8 +88,9 @@ export default class PGSRenderer {
     this._render()
   }
 
-  destroy () {
+  [finalizer] () {
     this.controller.abort()
+    self.close()
   }
 
   _render () {
