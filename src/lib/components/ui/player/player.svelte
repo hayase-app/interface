@@ -57,7 +57,7 @@
   import { authAggregator } from '#lib/modules/auth'
   import { isPlaying } from '#lib/modules/idle'
   import native from '#lib/modules/native'
-  import { click, customDoubleClick, inputType, keywrap } from '#lib/modules/navigate'
+  import { click, customDoubleClick, inInputEl, inputType, keywrap } from '#lib/modules/navigate'
   import { settings, SUPPORTS } from '#lib/modules/settings'
   import { server } from '#lib/modules/torrent'
   import { w2globby } from '#lib/modules/w2g/lobby'
@@ -680,7 +680,14 @@
     }
   })
 
-  $condition = () => !isMiniplayer
+  // modals and menus can show inputs over the player, typing in them must not control it
+  $condition = () => !isMiniplayer && !inInputEl(document.activeElement)
+
+  // navigate would switch to dpad mode, in which the arrow keys no longer seek
+  function keepArrowsInInput (e: KeyboardEvent) {
+    if (isMiniplayer || $inputType === 'dpad' || !/^Arrow/.test(e.key)) return
+    if (inInputEl(e.target as HTMLElement)) e.stopPropagation()
+  }
 
   function holdToFF (element: HTMLElement, type: 'key' | 'pointer') {
     const ctrl = new AbortController()
@@ -703,7 +710,7 @@
     }
     element.addEventListener(type + 'down' as 'keydown' | 'pointerdown', event => {
       if (isMiniplayer) return
-      if ('code' in event && (event.code !== 'Space')) return
+      if ('code' in event && (event.code !== 'Space' || inInputEl(event.target as HTMLElement))) return
       if ('button' in event && event.button !== 0) return
       if ('repeat' in event && event.repeat) return
       if ('pointerId' in event) {
@@ -783,7 +790,7 @@
   let clientHeight = 0
 </script>
 
-<svelte:document bind:fullscreenElement bind:visibilityState use:holdToFF={'key'} on:fullscreenchange={checkMobileFullscreen} />
+<svelte:document bind:fullscreenElement bind:visibilityState use:holdToFF={'key'} on:keydown={keepArrowsInInput} on:fullscreenchange={checkMobileFullscreen} />
 <svelte:window on:keydown|capture={stopAnimation} />
 
 <div class='size-full relative content-center bg-background overflow-clip text-left touch-none'

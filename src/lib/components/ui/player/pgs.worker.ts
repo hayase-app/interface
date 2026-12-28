@@ -72,8 +72,8 @@ export default class PGSRenderer {
   context
   page = new OffscreenCanvas(1, 1)
   pageContext = this.page.getContext('2d')!
-  pixels = new Uint32Array(1)
-  image = new ImageData(new Uint8ClampedArray(this.pixels.buffer), 1, 1)
+  image = new ImageData(1, 1)
+  pixels = new Uint32Array(this.image.data.buffer)
 
   constructor (source: File | string, canvas: OffscreenCanvas) {
     this.canvas = canvas
@@ -149,13 +149,12 @@ export default class PGSRenderer {
     }
     if (!placed.length) return
 
-    // a resize clears the page, so only the side that grows changes
     const { page } = this
     if (width > page.width || height > page.height) {
-      if (width > page.width) page.width = width
-      if (height > page.height) page.height = height
-      this.pixels = new Uint32Array(page.width * page.height)
-      this.image = new ImageData(new Uint8ClampedArray(this.pixels.buffer), page.width, page.height)
+      page.width = Math.max(page.width, width)
+      page.height = Math.max(page.height, height)
+      this.image = new ImageData(page.width, page.height)
+      this.pixels = new Uint32Array(this.image.data.buffer)
     }
 
     const { pixels } = this
@@ -189,7 +188,9 @@ export default class PGSRenderer {
       const [cropX, cropY, cropWidth, cropHeight] = object.crop ?? [0, 0, bitmap.width, bitmap.height]
       // a bitmap that ends early leaves stale rows in the page
       const rows = Math.min(cropHeight, lines - cropY)
-      if (rows > 0) this.context.drawImage(page, cropX, top + cropY, cropWidth, rows, object.x, object.y, cropWidth, rows)
+      // a crop wider than the bitmap would show stale columns
+      const columns = Math.min(cropWidth, bitmap.width - cropX)
+      if (rows > 0 && columns > 0) this.context.drawImage(page, cropX, top + cropY, columns, rows, object.x, object.y, columns, rows)
     }
   }
 
@@ -205,8 +206,7 @@ export default class PGSRenderer {
     let current: DisplaySet | undefined
     let pts = 0
     let buffer = new Uint8Array(0)
-    const stream = typeof source === 'string' ? (await fetch(source, { signal: this.controller.signal })).body! : source.stream()
-    for await (const chunk of stream) {
+    for await (const chunk of typeof source === 'string' ? (await fetch(source, this.controller)).body! : source.stream()) {
       buffer = buffer.length ? concat([buffer, chunk]) : chunk
       let offset = 0
       while (true) {
